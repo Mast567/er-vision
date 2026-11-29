@@ -137,6 +137,13 @@ for (let rep = 0; rep < 20; rep++) {
     const p = I.reshape(I.rankDist(G), 0.2, 0.25, 0.2);
     if (Math.abs(p.reduce((a, b) => a + b, 0) - 1) > 1e-9) fail('계산기 비율 합 1 아님', p);
     const gr = I.grade('avgRank', 3.5, 200); if (!gr || gr.level !== 4) fail('등급: 평균 3.5등은 매우 좋음', gr);
+    // 전투 등급: 티어 평균 대비. 데스는 적을수록 좋음
+    const tc = I.tierCombat('다이아몬드');
+    const lv = (m, v) => (I.grade(m, v, 300, { base: tc[m] }) || {}).level;
+    if (lv('ka', tc.ka * 1.25) !== 4 || lv('ka', tc.ka) !== 2 || lv('ka', tc.ka * 0.75) !== 0) fail('등급: 킬+어시 ±25%', [lv('ka', tc.ka * 1.25), lv('ka', tc.ka), lv('ka', tc.ka * 0.75)]);
+    if (lv('deaths', tc.deaths * 0.75) !== 4 || lv('deaths', tc.deaths * 1.25) !== 0) fail('등급: 데스는 적을수록 좋음', [lv('deaths', tc.deaths * 0.75), lv('deaths', tc.deaths * 1.25)]);
+    if (lv('kp', tc.kp + 0.1) !== 4 || lv('kp', tc.kp - 0.05) !== 1) fail('등급: 킬 관여율 %p', [lv('kp', tc.kp + 0.1), lv('kp', tc.kp - 0.05)]);
+    if (I.grade('kda', 3, 5, { base: tc.kda }) !== null) fail('등급: 10판 미만은 판정 안 함');
     if (I.grade('top3Rate', 0.4, 5) !== null) fail('등급: 10판 미만은 판정 안 함');
   } catch (e) { fail('진단 예외', null, e.stack.split('\n').slice(0, 3).join(' | ')); }
 }

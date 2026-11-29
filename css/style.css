@@ -383,3 +383,28 @@ details.evidence[open] > summary { margin-bottom: 8px; }
   .site-foot { padding: 12px 16px 0; }
 }
 .center { text-align: center; }
+/* 시즌 기록: 행을 누르면 펼침 */
+.tbl.seasons th.tg, .tbl.seasons td.tg { width: 36px; padding-right: 0; }
+.season-row { cursor: pointer; }
+.season-row:hover, .season-row.open { background: var(--sf2); }
+.row-toggle { width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--ln); background: var(--sf); color: var(--tx); font-weight: 700; cursor: pointer; }
+.season-detail > td { background: var(--sf2); padding: 16px 18px 20px; }
+.sd { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr); gap: 24px; align-items: start; }
+.sd h4 { margin: 0 0 10px; font-size: 13px; color: var(--mu); font-weight: 700; }
+.sd-tops { display: flex; flex-direction: column; gap: 8px; }
+.sd-top { display: grid; grid-template-columns: 44px minmax(0, 1fr) 52px; gap: 8px; align-items: center; }
+.sd-bar { height: 8px; border-radius: 4px; background: var(--sf); border: 1px solid var(--ln); overflow: hidden; }
+.sd-bar > div { height: 100%; background: var(--pos); }
+.sd-top b { text-align: right; }
+.sd-facts { display: grid; grid-template-columns: auto auto; gap: 6px 16px; margin: 0; }
+.sd-facts dt { color: var(--mu); font-size: 13px; }
+.sd-facts dd { margin: 0; text-align: right; font-weight: 700; }
+.tbl.compact td, .tbl.compact th { padding: 6px 10px; font-size: 13px; }
+.met-sec + .met-sec { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--ln); }
+.met-sec-h { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+.met-sec-h b { font-size: 14px; }
+.met-sub { display: block; color: var(--mu); font-size: 12px; font-weight: 400; }
+.met-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
+.met-cols .met-sec + .met-sec { margin-top: 0; padding-top: 0; border-top: 0; }
+.met-cols .met { grid-template-columns: 104px 58px minmax(0, 1fr) auto; gap: 10px; }
+.grid.chart-side { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--gap); }

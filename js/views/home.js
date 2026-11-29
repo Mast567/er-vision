@@ -88,18 +88,35 @@
   }
   function metricsCard(R, tier) {
     const L = R.slice(-100), n = L.length, s = Analysis.summary(L), tb = Insight.tierBench(tier.tier), be = Insight.breakEvenRank(tb);
-    const plus = L.filter(g => g.gameRank >= 1 && g.gameRank <= be).length / n, P = Insight.BENCH.players;
-    const rows = [
-      ['1등 비율', fmtP(s.winRate), Insight.grade('winRate', s.winRate, n), posOnDist(s.winRate, P.winRate)],
-      ['TOP3', fmtP(s.top3Rate), Insight.grade('top3Rate', s.top3Rate, n), posOnDist(s.top3Rate, P.top3Rate)],
-      ['평균 등수', fmtN(s.avgRank), Insight.grade('avgRank', s.avgRank, n), posOnDist(s.avgRank, P.avgRank, true)],
-      [`${be}등 안 (플러스)`, fmtP(plus), Insight.grade('plusRate', plus, n, { expected: be / 8 }), Math.max(2, Math.min(98, 50 + (plus - be / 8) * 400))],
-      ['10분 안 탈락', fmtP(s.earlyRate), Insight.grade('early', s.earlyRate, n, { tierEarly: tb.early }), Math.max(2, Math.min(98, 50 + (tb.early - s.earlyRate) * 400))]
+    const plus = L.filter(g => g.gameRank >= 1 && g.gameRank <= be).length / n, P = Insight.BENCH.players, tc = Insight.tierCombat(tier.tier);
+    const sum = k => L.reduce((t, g) => t + (g[k] || 0), 0), avgOf = k => { const V = L.filter(g => g[k] != null); return V.length >= 10 ? V.reduce((t, g) => t + g[k], 0) / V.length : null; };
+    const ka = sum('kills') + sum('assists'), mins = sum('surviveMin');
+    const C = { ka: ka / n, deaths: sum('deaths') / n, kda: ka / Math.max(1, sum('deaths')), kp: sum('teamKill') ? ka / sum('teamKill') : null };
+    // 같은 티어 평균 대비 위치(가운데 50): 비율 지표는 ±25%가 양 끝
+    const rel = (v, base, lowerBetter) => v == null || !base ? 50 : Math.max(2, Math.min(98, 50 + (lowerBetter ? 1 - v / base : v / base - 1) * 200));
+    const row = (k, val, gr, pos, sub) => el('div', { class: 'met' }, [el('span', {}, [k, sub ? el('span', { class: 'met-sub' }, sub) : null]), el('b', { class: 'num' }, val),
+      pos == null ? el('span') : el('span', { class: 'met-scale' }, el('span', { class: 'met-dot', style: { left: pos + '%' } })), gr === false ? el('span') : H.gradeBadge(gr)]);
+    const result = [
+      row('1등 비율', fmtP(s.winRate), Insight.grade('winRate', s.winRate, n), posOnDist(s.winRate, P.winRate)),
+      row('TOP3', fmtP(s.top3Rate), Insight.grade('top3Rate', s.top3Rate, n), posOnDist(s.top3Rate, P.top3Rate)),
+      row('평균 등수', fmtN(s.avgRank), Insight.grade('avgRank', s.avgRank, n), posOnDist(s.avgRank, P.avgRank, true)),
+      row(`${be}등 안 (플러스)`, fmtP(plus), Insight.grade('plusRate', plus, n, { expected: be / 8 }), Math.max(2, Math.min(98, 50 + (plus - be / 8) * 400))),
+      row('10분 안 탈락', fmtP(s.earlyRate), Insight.grade('early', s.earlyRate, n, { tierEarly: tb.early }), Math.max(2, Math.min(98, 50 + (tb.early - s.earlyRate) * 400)))
     ];
+    const combat = [
+      row('판당 킬+어시', fmtN(C.ka, 1), Insight.grade('ka', C.ka, n, { base: tc.ka }), rel(C.ka, tc.ka), `평균 ${fmtN(tc.ka, 1)}`),
+      row('KDA', fmtN(C.kda), Insight.grade('kda', C.kda, n, { base: tc.kda }), rel(C.kda, tc.kda), `평균 ${fmtN(tc.kda)}`),
+      row('킬 관여율', C.kp == null ? '-' : fmtP(C.kp), C.kp == null ? null : Insight.grade('kp', C.kp, n, { base: tc.kp }), C.kp == null ? 50 : Math.max(2, Math.min(98, 50 + (C.kp - tc.kp) * 400)), `평균 ${fmtP(tc.kp)}`),
+      row('판당 데스', fmtN(C.deaths, 1), Insight.grade('deaths', C.deaths, n, { base: tc.deaths }), rel(C.deaths, tc.deaths, true), `평균 ${fmtN(tc.deaths, 1)}`)
+    ];
+    const vis = avgOf('vision'), taken = avgOf('dmgTaken'), cr = avgOf('credits');
+    const ref = (k, v, base, d = 0) => row(k, v == null ? '-' : UI.fmtI(Math.round(v * 10 ** d) / 10 ** d), false, null, base != null ? `평균 ${UI.fmtI(base)}` : null);
+    const refs = [ref('판당 딜량', sum('dmgDealt') / n, tc.dmg), ref('분당 딜', mins ? sum('dmgDealt') / mins : null, tc.dpm), ref('시야 점수', vis, tc.vision), ref('받은 피해', taken, tc.taken), ref('크레딧', cr, tc.credits)];
+    const sec = (title, note, rows) => el('div', { class: 'met-sec' }, [el('div', { class: 'met-sec-h' }, [el('b', {}, title), el('span', { class: 'mu small' }, note)]), el('div', { class: 'met-list' }, rows)]);
     return H.card(`핵심 지표 · 최근 ${n}판`, [
-      el('div', { class: 'met-list' }, rows.map(([k, val, gr, pos]) => el('div', { class: 'met' }, [el('span', {}, k), el('b', { class: 'num' }, val), el('span', { class: 'met-scale' }, el('span', { class: 'met-dot', style: { left: pos + '%' } })), H.gradeBadge(gr)]))),
-      el('p', { class: 'mu small' }, `띠는 지난 시즌 선수 분포(왼쪽 나쁨 → 오른쪽 좋음), 점은 나. "${be}등 안"과 "10분 안 탈락"은 ${tier.tier} 기대값과 비교합니다. "참고"는 판수가 적거나 오차를 빼면 등급이 바뀔 수 있다는 뜻.`)
-    ], { note: '같은 티어·선수 분포와 비교' });
+      el('div', { class: 'met-cols' }, [sec('결과', '등수와 탈락', result), sec('전투', `${tier.tier} 평균과 비교`, combat), sec('참고', '등급 없이 숫자만', refs)]),
+      el('p', { class: 'mu small' }, `참고 칸은 등수가 같을 때 RP와 관련이 약하거나(딜량 +0.10, 받은 피해 0.00) 오히려 반대(시야 −0.22)라서 등급을 붙이지 않습니다. 띠 가운데가 기준(결과: 지난 시즌 선수 분포의 가운데, 전투: ${tier.tier} 평균), 오른쪽일수록 좋음. 점은 나. "참고"가 붙은 등급은 판수가 적거나 오차를 빼면 바뀔 수 있다는 뜻.`)
+    ], { note: `기준 실측 ${Insight.BENCH.measuredAt}` });
   }
   // ---- 주간 RP: 주마다 마지막 RP
   function weeklyChart(R, tier) {
@@ -125,9 +142,9 @@
       const diag = R.length >= 40 ? Insight.diagnose(R) : null;
       v.appendChild(goalCard(R, tier));
       const t = todayLine(R, diag); if (t) v.appendChild(t);
-      v.appendChild(el('div', { class: 'grid two top' }, [R.length >= 10 ? metricsCard(R, tier) : H.card('핵심 지표', [H.empty('랭크 10판부터 등급을 붙입니다.')]), sessionCard(G)]));
+      v.appendChild(R.length >= 10 ? metricsCard(R, tier) : H.card('핵심 지표', [H.empty('랭크 10판부터 등급을 붙입니다.')]));
       const w = weeklyChart(R, tier);
-      if (w) v.appendChild(H.group('TREND', '주간 RP', [w], el('span', { class: 'mu small' }, tier.nextTier ? `주마다 마지막 RP · 점선 ${tier.nextTier} ${fmtI(tier.nextTierMin)}` : '주마다 마지막 RP')));
+      v.appendChild(H.group('TREND', w ? '주간 RP와 마지막 세션' : '마지막 세션', [w ? el('div', { class: 'grid chart-side top' }, [w, sessionCard(G)]) : sessionCard(G)], w ? el('span', { class: 'mu small' }, tier.nextTier ? `주마다 마지막 RP · 점선 ${tier.nextTier} ${fmtI(tier.nextTierMin)}` : '주마다 마지막 RP') : null));
       v.appendChild(H.group('SEASONS', '시즌 기록', [S.history ? H.seasonHistoryCard(S.history) : S.historyError ? H.card(null, [H.failed('전 시즌 기록', S.historyError, ERV.retryHistory)]) : H.card(null, [H.skeleton([150]), el('p', { class: 'mu small center' }, '시즌마다 공식 기록을 받는 중입니다. 처음에는 10초쯤 걸릴 수 있습니다.')])], el('span', { class: 'mu small' }, '공식 시즌 통계 · 랭크')));
       return;
     }

@@ -146,11 +146,13 @@ class H(http.server.BaseHTTPRequestHandler):
                 if sid % 2 == 0 or r.random() > (0.85 if sid >= 33 else 0.4):
                     return self.send({'code': 200, 'message': 'Success', 'userStats': []})
                 n = r.randint(60, 240)
-                chars = [{'characterCode': c, 'totalGames': r.randint(5, 40), 'wins': r.randint(0, 6), 'top3': r.randint(3, 15), 'averageRank': round(r.uniform(3, 6), 2)} for c in r.sample(range(1, 31), 5)]
+                chars = [{'characterCode': c, 'totalGames': r.randint(5, 40), 'wins': r.randint(0, 6), 'top3': r.randint(3, 15), 'top3Rate': round(r.uniform(.2, .5), 3), 'averageRank': round(r.uniform(3, 6), 2), 'maxKillings': r.randint(3, 14)} for c in r.sample(range(1, 31), 5)]
                 return self.send({'code': 200, 'message': 'Success', 'userStats': [{
                     'mmr': max(300, r.randint(5800, 7900) - (41 - sid) * 180), 'rank': r.randint(800, 9000), 'rankSize': 52000, 'rankPercent': round(r.uniform(0.02, 0.2), 4),
                     'totalGames': n, 'totalWins': n // 9, 'averageRank': round(r.uniform(3.6, 5.2), 2), 'top3': round(r.uniform(0.3, 0.5), 3),
-                    'averageKills': round(r.uniform(2, 5), 2), 'averageAssistants': round(r.uniform(2, 6), 2), 'characterStats': chars}]})
+                    'averageKills': round(r.uniform(2, 5), 2), 'averageAssistants': round(r.uniform(2, 6), 2), 'averageHunts': round(r.uniform(15, 40), 1),
+                    'top2': round(r.uniform(.18, .3), 3), 'top5': round(r.uniform(.5, .7), 3), 'top7': round(r.uniform(.8, .92), 3),
+                    'totalDeaths': n * r.randint(15, 30) // 10, 'totalTeamKills': n * r.randint(40, 80) // 10, 'escapeCount': r.randint(0, 3), 'characterStats': chars}]})
             return self.send({'code': 404, 'message': 'Not Found'})
 
 

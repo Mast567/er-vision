@@ -164,13 +164,51 @@
     const cols = [['시즌', s => label(s)], ['티어', s => tierCell(Analysis.tierOf(s.rp, s.rank, R.tiers))], ['RP', s => UI.fmtI(s.rp), 1],
       ['순위', s => s.rank ? `${UI.fmtI(s.rank)}위 · 상위 ${s.rankPercent != null ? (s.rankPercent * 100).toFixed(1) + '%' : '-'}` : '-'],
       ['판수', s => UI.fmtI(s.games), 1], ['1등', s => UI.fmtI(s.wins), 1], ['평균 등수', s => fmtN(s.avgRank), 1], ['TOP3', s => fmtP(s.top3), 1], ['많이 한 캐릭터', most]];
+    cols.splice(8, 0, ['KDA', s => { const k = seasonKda(s); return k == null ? '-' : fmtN(k, 2); }, 1]);
+    // 행을 누르면 그 시즌의 등수 분포·전투·캐릭터별 기록이 아래에 펼쳐진다
+    const open = new Set(), tbody = el('tbody');
+    const draw = () => {
+      tbody.innerHTML = '';
+      items.forEach(s => {
+        const on = open.has(s.seasonId);
+        const toggle = () => { on ? open.delete(s.seasonId) : open.add(s.seasonId); draw(); };
+        tbody.appendChild(el('tr', { class: 'season-row' + (on ? ' open' : ''), onclick: toggle }, [
+          el('td', { class: 'tg' }, el('button', { type: 'button', class: 'row-toggle', 'aria-expanded': String(on), 'aria-label': label(s) + (on ? ' 접기' : ' 자세히'), onclick: e => { e.stopPropagation(); toggle(); } }, on ? '−' : '+'))
+        ].concat(cols.map(c => el('td', { class: c[2] ? 'num' : '' }, c[1](s))))));
+        if (on) tbody.appendChild(el('tr', { class: 'season-detail' }, el('td', { colspan: cols.length + 1 }, seasonDetail(s, R))));
+      });
+    };
+    draw();
     const table = el('div', { class: 'tbl-wrap' }, el('table', { class: 'tbl seasons' }, [
-      el('thead', {}, el('tr', {}, cols.map(c => el('th', { class: c[2] ? 'num' : '' }, c[0])))),
-      el('tbody', {}, items.map(s => el('tr', {}, cols.map(c => el('td', { class: c[2] ? 'num' : '' }, c[1](s))))))
+      el('thead', {}, el('tr', {}, [el('th', { class: 'tg' })].concat(cols.map(c => el('th', { class: c[2] ? 'num' : '' }, c[0]))))), tbody
     ]));
-    const notes = [`랭크 기록이 있는 ${items.length}개 시즌${data.empty ? ` (기록 없는 시즌 ${data.empty}개는 뺐습니다)` : ''}.`, '티어는 지금 시즌의 티어 기준표로 계산해서, 그 시즌의 실제 티어와 다를 수 있습니다.'];
+    const notes = ['행을 누르면 그 시즌의 등수 분포, 킬뎃, 캐릭터별 기록이 펼쳐집니다.', `랭크 기록이 있는 ${items.length}개 시즌${data.empty ? ` (기록 없는 시즌 ${data.empty}개는 뺐습니다)` : ''}.`, '티어는 지금 시즌의 티어 기준표로 계산해서, 그 시즌의 실제 티어와 다를 수 있습니다.'];
     if (data.partial) notes.unshift('아직 받지 못한 시즌이 있습니다. 잠시 뒤 다시 열면 이어서 받습니다.');
     return card(null, [box.wrap, table].concat(notes.map(t => el('p', { class: 'mu small' }, t))));
+  }
+
+  // 시즌 KDA = (킬+어시) ÷ 데스. 공식 시즌 통계의 평균 킬·어시와 총 데스로 계산
+  const seasonKda = s => s.deaths ? (s.avgKills + s.avgAssists) * s.games / s.deaths : null;
+  function seasonDetail(s, R) {
+    const n = s.games || 0, pct = x => x == null ? '-' : (x * 100).toFixed(1) + '%';
+    const tops = [['1등', n ? s.wins / n : null], ['TOP2', s.top2], ['TOP3', s.top3], ['TOP5', s.top5], ['TOP7', s.top7]];
+    const kd = s.deaths ? s.avgKills * n / s.deaths : null;
+    const facts = [['판당 킬', fmtN(s.avgKills)], ['판당 어시', fmtN(s.avgAssists)], ['판당 데스', s.deaths != null && n ? fmtN(s.deaths / n) : '-'],
+      ['킬뎃 (킬÷데스)', kd == null ? '-' : fmtN(kd)], ['KDA', seasonKda(s) == null ? '-' : fmtN(seasonKda(s))], ['판당 팀 킬', s.teamKills != null && n ? fmtN(s.teamKills / n) : '-'],
+      ['판당 사냥', s.avgHunts != null ? fmtN(s.avgHunts, 1) : '-'], ['탈출', s.escapes != null ? UI.fmtI(s.escapes) + '번' : '-']];
+    const chars = (s.characterStats || []).slice().sort((a, b) => b.games - a.games);
+    const top3r = c => c.top3Rate != null ? c.top3Rate : c.games ? c.top3 / c.games : null;
+    return el('div', { class: 'sd' }, [
+      el('div', { class: 'sd-col' }, [el('h4', {}, '등수 분포'), el('div', { class: 'sd-tops' }, tops.map(([t, v]) => el('div', { class: 'sd-top' }, [
+        el('span', { class: 'mu small' }, t), el('div', { class: 'sd-bar' }, el('div', { style: { width: v == null ? '0' : Math.min(100, v * 100) + '%' } })), el('b', { class: 'num small' }, pct(v))
+      ])))]),
+      el('div', { class: 'sd-col' }, [el('h4', {}, '전투'), el('dl', { class: 'sd-facts' }, facts.flatMap(([k, v]) => [el('dt', {}, k), el('dd', { class: 'num' }, v)]))]),
+      el('div', { class: 'sd-col wide' }, [el('h4', {}, `캐릭터 (${chars.length})`), chars.length ? el('table', { class: 'tbl compact' }, [
+        el('thead', {}, el('tr', {}, ['캐릭터', '판수', '1등', 'TOP3', '평균 등수', '최다 킬'].map((h, i) => el('th', { class: i ? 'num' : '' }, h)))),
+        el('tbody', {}, chars.map(c => el('tr', {}, [el('td', {}, charLabel(c.characterCode, Analysis.charName(c.characterCode, R.meta))), el('td', { class: 'num' }, UI.fmtI(c.games)), el('td', { class: 'num' }, UI.fmtI(c.wins)),
+          el('td', { class: 'num' }, pct(top3r(c))), el('td', { class: 'num' }, fmtN(c.avgRank)), el('td', { class: 'num' }, c.maxKills != null ? String(c.maxKills) : '-')])))
+      ]) : el('p', { class: 'mu small' }, '캐릭터 기록이 없습니다.')])
+    ]);
   }
 
   // ---- 등급 표시 (Insight.grade 결과). 판수가 적거나 오차를 넘지 못하면 "참고"

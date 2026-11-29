@@ -1,15 +1,17 @@
 /* 데이터 창구(Cloudflare Worker) 호출. 서버 주소와 로그인 세션은 이 브라우저에만 저장된다. */
 const API = (() => {
-  const KEY_URL = 'ervision.apiUrl', KEY_SESSION = 'ervision.session', KEY_OLD_TOKEN = 'ervision.token';
+  const KEY_URL = 'ervision.apiUrl', KEY_OVERRIDE = 'ervision.apiOverride', KEY_SESSION = 'ervision.session', KEY_OLD_TOKEN = 'ervision.token';
   const ls = {
     get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
     set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
   };
   const defaultUrl = () => (window.ERV_CONFIG && window.ERV_CONFIG.apiUrl) || '';
   const store = {
-    // 사이트에 정해 둔 서버 주소가 있으면 그것이 우선. 예전에 이 브라우저에 저장된 주소(옛 서버)는 무시한다
-    get url() { return defaultUrl() || ls.get(KEY_URL) || ''; },
+    // 순서: #api=주소 링크로 일부러 고른 서버(시험용) → 사이트에 정해 둔 서버 → 로그인 화면에서 입력한 서버.
+    // 예전에 저장된 주소(옛 서버)는 사이트에 정해 둔 주소가 있으면 쓰지 않는다
+    get url() { return ls.get(KEY_OVERRIDE) || defaultUrl() || ls.get(KEY_URL) || ''; },
     set url(v) { ls.set(KEY_URL, v); },
+    set override(v) { ls.set(KEY_OVERRIDE, v); },
     get session() { return ls.get(KEY_SESSION); },
     set session(v) { ls.set(KEY_SESSION, v); },
     // v0.2까지 쓰던 비밀 코드. 기존 데이터를 내 계정으로 가져올 때만 쓴다.

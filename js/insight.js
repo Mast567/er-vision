@@ -26,8 +26,27 @@ const Insight = (() => {
     },
     // 우리 팀 평균 MMR − 로비 평균 MMR → 기대 평균 등수
     lobbyRank: [[-200, 4.73], [-100, 4.7], [0, 4.44], [100, 4.26], [200, 4.06], [300, 4.31], [Infinity, 3.86]],
-    sd: { rank: 2.22, rp: 60.8 }
+    sd: { rank: 2.22, rp: 60.8 },
+    // 티어별 한 판 전투 기록 (같은 300판 표본). ka 킬+어시 · deaths 데스 · kda (킬+어시)÷데스 · kp 킬 관여율(킬+어시 ÷ 팀 킬)
+    // dmg 딜량 · dpm 분당 딜 · vision 시야 점수 · taken 받은 피해 · credits 크레딧 (2026-11-29 같은 300판을 다시 받아 잼)
+    // 같은 등수끼리 RP와의 순위 상관: 킬+어시 +0.40 · KDA +0.37 · 데스 −0.17 · 딜량 +0.10 · 시야 −0.22 · 받은 피해 0.00 · 크레딧 −0.03
+    // → 등급은 킬+어시·KDA·킬 관여·데스에만. 딜·시야·피해·크레딧은 티어 평균만 보여 준다
+    combat: {
+      iron: { ka: 5.55, deaths: 2.33, kda: 2.38, kp: 0.767, dmg: 9952, dpm: 674, vision: 10.7, taken: 11234, credits: 769 },
+      bronze: { ka: 5.89, deaths: 2.39, kda: 2.46, kp: 0.76, dmg: 10915, dpm: 719, vision: 12.6, taken: 11730, credits: 811 },
+      silver: { ka: 5.87, deaths: 2.32, kda: 2.53, kp: 0.753, dmg: 11219, dpm: 742, vision: 14.1, taken: 12381, credits: 827 },
+      gold: { ka: 6.55, deaths: 2.58, kda: 2.54, kp: 0.78, dmg: 13251, dpm: 836, vision: 16.4, taken: 13848, credits: 901 },
+      platinum: { ka: 7.17, deaths: 2.75, kda: 2.6, kp: 0.751, dmg: 14826, dpm: 883, vision: 19.8, taken: 15322, credits: 994 },
+      diamond: { ka: 7.4, deaths: 3.03, kda: 2.45, kp: 0.755, dmg: 15238, dpm: 853, vision: 24.0, taken: 16149, credits: 1044 },
+      meteorite: { ka: 7.43, deaths: 3.17, kda: 2.34, kp: 0.743, dmg: 15191, dpm: 864, vision: 25.7, taken: 16989, credits: 1049 },
+      mithril: { ka: 8.68, deaths: 2.89, kda: 3.0, kp: 0.801, dmg: 20410, dpm: 1168, vision: 30.8, taken: 15617, credits: 1106 }
+    },
+    // 전투 등급 경계: 같은 티어 평균 대비. 선수 132명의 판당 킬+어시가 가운데 값의 ±10%(25·75%)와 ±20%(10·90%)에 퍼져 있어서 그 폭을 쓴다.
+    // 킬 관여율은 선수 사이 분포 자료가 없어 ±4%p·±8%p (추정 기준)
+    combatSteps: { ka: [0.10, 0.20], deaths: [0.10, 0.20], kda: [0.12, 0.25], kp: [0.04, 0.08] },
+    combatSd: { ka: 4.6, deaths: 1.45 }
   };
+  const tierCombat = tierName => BENCH.combat[TIER_KEY[tierName]] || BENCH.combat.diamond;
   const TIER_KEY = { 아이언: 'iron', 브론즈: 'bronze', 실버: 'silver', 골드: 'gold', 플래티넘: 'platinum', 다이아몬드: 'diamond', 메테오라이트: 'meteorite', 미스릴: 'mithril', 데미갓: 'mithril', 이터니티: 'mithril' };
   const tierBench = tierName => BENCH.tiers[TIER_KEY[tierName]] || BENCH.tiers.diamond;
   const breakEvenRank = tb => tb.rankNet.reduce((last, v, i) => v >= 0 ? i + 1 : last, 0);
@@ -46,7 +65,7 @@ const Insight = (() => {
   };
   const levelByDelta = (d, steps) => d >= steps[1] ? 4 : d >= steps[0] ? 3 : d > -steps[0] ? 2 : d > -steps[1] ? 1 : 0;
   // 한 판당 흔들림(표준편차). 비율 지표는 p에서 계산한다
-  const sdOf = (metric, v) => metric === 'avgRank' ? BENCH.sd.rank : metric === 'avgRp' ? BENCH.sd.rp : metric === 'avgKills' ? 2.2 : Math.sqrt(Math.max(v, 0.01) * (1 - Math.min(v, 0.99)));
+  const sdOf = (metric, v) => metric === 'avgRank' ? BENCH.sd.rank : metric === 'avgRp' ? BENCH.sd.rp : metric === 'avgKills' ? 2.2 : BENCH.combatSd[metric] || (metric === 'kda' ? v * 0.6 : metric === 'kp' ? 0.25 : Math.sqrt(Math.max(v, 0.01) * (1 - Math.min(v, 0.99))));
   // metric: winRate·top3Rate·avgRank·avgKills(선수 분포), avgRp(0 기준), early(티어 평균 기준), plusRate(손익분기 기대 기준)
   function grade(metric, value, n, ctx = {}) {
     if (value == null || n < 10) return null;
@@ -56,6 +75,9 @@ const Insight = (() => {
       if (metric === 'avgRp') return levelByDelta(v, [5, 15]);
       if (metric === 'early') return levelByDelta(ctx.tierEarly - v, [0.04, 0.08]);
       if (metric === 'plusRate') return levelByDelta(v - ctx.expected, [0.05, 0.10]);
+      // 전투: ctx.base = 같은 티어 평균. 데스는 적을수록 좋음, 킬 관여율은 차이(%p), 나머지는 비율
+      if (metric === 'kp') return levelByDelta(v - ctx.base, BENCH.combatSteps.kp);
+      if (BENCH.combatSteps[metric]) return levelByDelta(metric === 'deaths' ? 1 - v / ctx.base : v / ctx.base - 1, BENCH.combatSteps[metric]);
       return 2;
     };
     const level = levelAt(value);
@@ -167,5 +189,5 @@ const Insight = (() => {
     });
   }
 
-  return { BENCH, LEVELS, tierBench, breakEvenRank, lobbyExpect, grade, explain, decompose, rankDist, expectedRp, reshape, diagnose, weekTrack, sign };
+  return { BENCH, LEVELS, tierBench, tierCombat, breakEvenRank, lobbyExpect, grade, explain, decompose, rankDist, expectedRp, reshape, diagnose, weekTrack, sign };
 })();

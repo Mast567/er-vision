@@ -90,15 +90,16 @@ export async function seasons(ctx) {
 // ---- 공식 시즌 통계 (랭크). 시즌마다 따로 저장한다: 끝난 시즌은 바뀌지 않으므로 30일, 이번 시즌은 1시간.
 // 기록이 없는 시즌도 null로 저장해 다시 묻지 않는다. 프리 시즌(일주일 남짓)은 뺀다.
 const PAST_SEASON_TTL = 30 * 86400, CURRENT_SEASON_TTL = 3600;
-const statKey = (uid, sid) => `ss:${uid}:${sid}`;
+const statKey = (uid, sid) => `ss2:${uid}:${sid}`;   // ss2: 데스·팀킬·사냥·탈출·TOP 분포·캐릭터 최다 킬까지 담은 형식
 export const regularSeasons = async ctx => (await seasons(ctx)).filter(s => s.id > 0 && !/^Pre-/i.test(String(s.name))).sort((a, b) => b.id - a.id);
 
 async function fetchSeasonStat(ctx, uid, s) {
   const u = ((await ctx.api.get(`/v2/user/stats/uid/${uid}/${s.id}/${RANKED_MODE}`)).userStats || [])[0];
   const out = u ? {
     seasonId: s.id, seasonName: s.name, rp: u.mmr, rank: u.rank, rankSize: u.rankSize, rankPercent: u.rankPercent,
-    games: u.totalGames, wins: u.totalWins, avgRank: u.averageRank, top3: u.top3, avgKills: u.averageKills, avgAssists: u.averageAssistants,
-    characterStats: (u.characterStats || []).map(c => ({ characterCode: c.characterCode, games: c.totalGames, wins: c.wins, top3: c.top3, avgRank: c.averageRank }))
+    games: u.totalGames, wins: u.totalWins, avgRank: u.averageRank, top2: u.top2, top3: u.top3, top5: u.top5, top7: u.top7,
+    avgKills: u.averageKills, avgAssists: u.averageAssistants, avgHunts: u.averageHunts, deaths: u.totalDeaths, teamKills: u.totalTeamKills, escapes: u.escapeCount,
+    characterStats: (u.characterStats || []).map(c => ({ characterCode: c.characterCode, games: c.totalGames, wins: c.wins, top3: c.top3, top3Rate: c.top3Rate, avgRank: c.averageRank, maxKills: c.maxKillings }))
   } : null;
   await kvPut(ctx, statKey(uid, s.id), JSON.stringify(out), s.current ? CURRENT_SEASON_TTL : PAST_SEASON_TTL);
   return out;

@@ -359,6 +359,7 @@ class Run:
                 d = h['data']; ids = [x['seasonId'] for x in d['items']]
                 self.check(d['seasons'] == regular and all(i % 2 for i in ids) and ids == sorted(ids, reverse=True), f"13단계: 시즌 목록 이상 {d['seasons']} {ids}")
                 self.check(d['partial'] or len(ids) + d['empty'] == regular, f"13단계: 받은 시즌 수 {len(ids)} + 빈 시즌 {d['empty']} != {regular}")
+                self.check(all(x.get('deaths') is not None and x.get('top7') is not None and all('maxKills' in c for c in x['characterStats']) for x in d['items']), "13단계: 시즌 상세 칸(데스·TOP7·캐릭터 최다 킬)이 빠짐")
                 c0 = self.mock('/__calls')['calls']
                 h2 = self.api(alice2, 'seasonHistory')
                 if not d['partial']:
