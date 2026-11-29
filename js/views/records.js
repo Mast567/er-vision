@@ -39,7 +39,7 @@
   function explainBox(g) {
     if (g.mode !== 3 || g.rpGain == null) return null;
     const e = Insight.explain(g), { tier, tb } = benchOf(g), be = Insight.breakEvenRank(tb), gap = lobbyGap(g);
-    const parts = [`등수 점수 ${Math.round(e.rank)}`, `킬·어시 ${Math.round(e.combat)}`].concat(e.elim == null ? [] : [`팀 전멸 ${Math.round(e.elim)}`], Math.abs(e.other) >= 3 ? [`기타 보정 ${sgn(e.other)}`] : []);
+    const parts = [`등수 점수 ${Math.round(e.rank)}`, `킬·어시 ${Math.round(e.combat)}`].concat(e.elim == null ? [] : [`팀 전멸 ${Math.round(e.elim)}`], e.lobby == null ? [] : [`로비 보정 ${sgn(e.lobby)}`], Math.abs(e.other) >= 3 ? [`기타 ${sgn(e.other)}`] : []);
     const lines = [el('p', {}, [parts.join(' + '), ' = 게임 안 ', el('b', {}, sgn(e.inGame)), `, 입장료 ${Math.abs(e.entry)}을 빼면 `, el('b', { class: e.total >= 0 ? 'pos' : 'neg' }, sgn(e.total)), '.'])];
     const why = [];
     if (tier) why.push(`${tier}는 ${be}등까지 평균 플러스입니다.`);

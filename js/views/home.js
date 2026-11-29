@@ -103,19 +103,22 @@
       row(`${be}등 안 (플러스)`, fmtP(plus), Insight.grade('plusRate', plus, n, { expected: be / 8 }), Math.max(2, Math.min(98, 50 + (plus - be / 8) * 400))),
       row('10분 안 탈락', fmtP(s.earlyRate), Insight.grade('early', s.earlyRate, n, { tierEarly: tb.early }), Math.max(2, Math.min(98, 50 + (tb.early - s.earlyRate) * 400)))
     ];
+    const dpm = mins ? sum('dmgDealt') / mins : null;
+    // 등급은 같은 등수·티어 안에서 게임 안 RP와 관계가 확인된 것만 (2026-11-29 지표 관계도): 킬+어시 +0.82 · KDA +0.60 · 분당 딜 +0.42
     const combat = [
       row('판당 킬+어시', fmtN(C.ka, 1), Insight.grade('ka', C.ka, n, { base: tc.ka }), rel(C.ka, tc.ka), `평균 ${fmtN(tc.ka, 1)}`),
       row('KDA', fmtN(C.kda), Insight.grade('kda', C.kda, n, { base: tc.kda }), rel(C.kda, tc.kda), `평균 ${fmtN(tc.kda)}`),
-      row('킬 관여율', C.kp == null ? '-' : fmtP(C.kp), C.kp == null ? null : Insight.grade('kp', C.kp, n, { base: tc.kp }), C.kp == null ? 50 : Math.max(2, Math.min(98, 50 + (C.kp - tc.kp) * 400)), `평균 ${fmtP(tc.kp)}`),
-      row('판당 데스', fmtN(C.deaths, 1), Insight.grade('deaths', C.deaths, n, { base: tc.deaths }), rel(C.deaths, tc.deaths, true), `평균 ${fmtN(tc.deaths, 1)}`)
+      row('분당 딜', dpm == null ? '-' : fmtI(Math.round(dpm)), dpm == null ? null : Insight.grade('dpm', dpm, n, { base: tc.dpm }), rel(dpm, tc.dpm), `평균 ${fmtI(tc.dpm)}`)
     ];
     const vis = avgOf('vision'), taken = avgOf('dmgTaken'), cr = avgOf('credits');
     const ref = (k, v, base, d = 0) => row(k, v == null ? '-' : UI.fmtI(Math.round(v * 10 ** d) / 10 ** d), false, null, base != null ? `평균 ${UI.fmtI(base)}` : null);
-    const refs = [ref('판당 딜량', sum('dmgDealt') / n, tc.dmg), ref('분당 딜', mins ? sum('dmgDealt') / mins : null, tc.dpm), ref('시야 점수', vis, tc.vision), ref('받은 피해', taken, tc.taken), ref('크레딧', cr, tc.credits)];
+    const refs = [ref('판당 딜량', sum('dmgDealt') / n, tc.dmg),
+      row('킬 관여율', C.kp == null ? '-' : fmtP(C.kp), false, null, `평균 ${fmtP(tc.kp)}`), row('판당 데스', fmtN(C.deaths, 1), false, null, `평균 ${fmtN(tc.deaths, 1)}`),
+      ref('시야 점수', vis, tc.vision), ref('받은 피해', taken, tc.taken), ref('크레딧', cr, tc.credits)];
     const sec = (title, note, rows) => el('div', { class: 'met-sec' }, [el('div', { class: 'met-sec-h' }, [el('b', {}, title), el('span', { class: 'mu small' }, note)]), el('div', { class: 'met-list' }, rows)]);
     return H.card(`핵심 지표 · 최근 ${n}판`, [
       el('div', { class: 'met-cols' }, [sec('결과', '등수와 탈락', result), sec('전투', `${tier.tier} 평균과 비교`, combat), sec('참고', '등급 없이 숫자만', refs)]),
-      el('p', { class: 'mu small' }, `참고 칸은 오래 살아남을수록 저절로 커지는 숫자가 많아서 등급을 붙이지 않습니다. 띠 가운데가 기준(결과: 지난 시즌 선수 분포의 가운데, 전투: ${tier.tier} 평균), 오른쪽일수록 좋음. 점은 나. "참고"가 붙은 등급은 판수가 적거나 오차를 빼면 바뀔 수 있다는 뜻.`)
+      el('p', { class: 'mu small' }, `참고 칸은 오래 살아남을수록 저절로 커지는 숫자(딜량·시야·받은 피해·크레딧)이거나, 같은 등수에서 RP와 거의 관계가 없는 숫자(킬 관여율·데스)라서 등급을 붙이지 않습니다. 띠 가운데가 기준(결과: 지난 시즌 선수 분포의 가운데, 전투: ${tier.tier} 평균), 오른쪽일수록 좋음. 점은 나. "참고"가 붙은 등급은 판수가 적거나 오차를 빼면 바뀔 수 있다는 뜻.`)
     ], { note: `기준 실측 ${Insight.BENCH.measuredAt}` });
   }
   // ---- 주간 RP: 주마다 마지막 RP

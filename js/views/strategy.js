@@ -90,7 +90,7 @@
   // ---- 판당 RP 분해 (같은 티어 선수 평균과 비교)
   function decompCard(G, tier) {
     const d = Insight.decompose(G, tier.tier), m = d.mine, t = d.tier;
-    const rows = [['등수 점수', m.rank, t.rank], ['킬 · 어시', m.combat, t.combat]].concat(m.elim == null ? [] : [['팀 전멸', m.elim, t.elim]], [['기타 보정', m.other, null], ['입장료', m.entry, t.entry]]);
+    const rows = [['등수 점수', m.rank, t.rank], ['킬 · 어시', m.combat, t.combat]].concat(m.elim == null ? [] : [['팀 전멸', m.elim, t.elim]], m.lobby == null ? [] : [['로비 보정', m.lobby, null]], [['기타', m.other, null], ['입장료', m.entry, t.entry]]);
     const max = Math.max(...rows.map(r => Math.max(Math.abs(r[1] || 0), Math.abs(r[2] || 0))), 1);
     const bar = (v, ref) => el('span', { class: 'cmp-track' }, [
       el('span', { class: 'cmp-bar ' + (v >= 0 ? 'pos' : 'neg'), style: { width: Math.round(Math.abs(v) / max * 100) + '%' } }),
@@ -99,10 +99,29 @@
     const gaps = rows.filter(r => r[2] != null && r[0] !== '입장료').map(r => ({ name: r[0], gap: r[1] - r[2] })).sort((a, b) => a.gap - b.gap);
     const weak = gaps[0];
     return H.card('판당 RP는 어디서 벌고 어디서 잃나', [
-      el('p', { class: 'mu small' }, `한 판 RP = 등수 점수 + 킬·어시 + 팀 전멸 − 입장료. 흰 눈금은 ${tier.tier} 선수 평균(실측 ${Insight.BENCH.measuredAt}).`),
+      el('p', { class: 'mu small' }, `한 판 RP = 등수 점수 + 킬·어시 + 팀 전멸 + 로비 보정 − 입장료. 로비 보정은 우리 팀이 로비보다 강할수록 깎이는 몫입니다. 흰 눈금은 ${tier.tier} 선수 평균(실측 ${Insight.BENCH.measuredAt}).`),
       el('div', { class: 'cmp-list' }, rows.map(r => el('div', { class: 'cmp-row' }, [el('span', {}, r[0]), bar(r[1], r[2]), el('b', { class: 'num ' + (r[1] >= 0 ? 'pos' : 'neg') }, sgn(r[1], 1)), el('span', { class: 'mu small' }, r[2] == null ? '' : '평균 ' + sgn(r[2], 1))]))),
       weak && weak.gap < -1 ? el('div', { class: 'callout warn' }, [`약점: `, el('b', {}, `${weak.name} 점수가 같은 티어 평균보다 판당 ${Math.abs(weak.gap).toFixed(1)} 적습니다.`)]) : el('div', { class: 'callout' }, '같은 티어 평균보다 크게 뒤지는 항목이 없습니다.')
     ], { note: `판당 합계 ${sgn(m.total, 1)}` });
+  }
+  // ---- 교전 결과: 내 딜 교환비(준 피해 ÷ 받은 피해). 이긴 교전의 결과이기도 해서 원인으로 단정하지 않는다
+  function tradeCard(G, tier) {
+    const L = G.filter(g => (g.dmgTaken || 0) > 0);
+    if (L.length < 20) return null;
+    const tc = Insight.tierCombat(tier.tier), tr = g => (g.dmgDealt || 0) / g.dmgTaken;
+    const low = L.filter(g => tr(g) < 0.8), rest = L.filter(g => tr(g) >= 0.8);
+    const share = low.length / L.length, mine = L.reduce((s, g) => s + (g.dmgDealt || 0), 0) / L.reduce((s, g) => s + g.dmgTaken, 0);
+    const avgRank = A => A.length ? Analysis.mean(A.map(g => g.gameRank)) : null;
+    const more = share - tc.lowTrade;
+    const verdict = more >= 0.10
+      ? el('div', { class: 'callout warn' }, [el('b', {}, `교환비 0.8 아래인 판이 ${fmtP(share)}로 ${tier.tier} 평균(${fmtP(tc.lowTrade)})보다 많습니다.`), ' 불리한 싸움에 들어가거나 먼저 맞고 시작하는 판이 많다는 뜻일 수 있습니다. 교전 결과이기도 해서, 어떤 판이었는지 기록에서 직접 확인해 보세요.'])
+      : el('div', { class: 'callout' }, `교환비 0.8 아래인 판 비율(${fmtP(share)})이 ${tier.tier} 평균(${fmtP(tc.lowTrade)})과 비슷하거나 적습니다.`);
+    return H.card('교전 결과: 딜 교환비', [
+      el('p', { class: 'mu small' }, '딜 교환비 = 내가 준 피해 ÷ 받은 피해. 상위권일수록 높고 등수와도 같이 가지만, 이긴 교전의 결과이기도 해서 등급은 붙이지 않습니다.'),
+      el('div', { class: 'grid kpi k3' }, [H.tile('내 교환비', fmtN(mine), `${tier.tier} 평균 ${fmtN(tc.trade)}`), H.tile('0.8 아래인 판', fmtP(share), `${low.length}판 / ${L.length}판`),
+        H.tile('그 판들의 평균 등수', low.length ? fmtN(avgRank(low)) + '등' : '-', rest.length ? `나머지 ${fmtN(avgRank(rest))}등` : null)]),
+      verdict
+    ], { note: `최근 ${L.length}판` });
   }
   // ---- 등수 분포와 계산기
   function calcCard(G, tier) {
@@ -158,7 +177,7 @@
       const task = weekTask(ranked, d);
       if (task) v.appendChild(task);
     }
-    if (tier) v.appendChild(H.group('BREAKDOWN', 'RP 손익 분해와 계산기', [el('div', { class: 'grid two top' }, [decompCard(ranked, tier), calcCard(ranked, tier)])]));
+    if (tier) { const tc = tradeCard(ranked.slice(-100), tier); v.appendChild(H.group('BREAKDOWN', 'RP 손익 분해와 계산기', [el('div', { class: 'grid two top' }, [decompCard(ranked, tier), calcCard(ranked, tier)])].concat(tc ? [tc] : []))); }
     const det = el('details', { class: 'evidence' }, [el('summary', {}, '근거 표 전체 보기 (시작 지역 · 등수별 RP · 빌드 · 팀과 로비 · 습관)')]);
     const box = el('div');
     det.appendChild(box);

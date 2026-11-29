@@ -133,7 +133,11 @@ for (let rep = 0; rep < 20; rep++) {
     if (lateShare > 0.12 && (!d.losses.length || d.losses[0].key !== 'late')) fail('진단: 심은 약점을 1순위로 못 찾음', d.losses.map(x => x.key));
     d.losses.concat(d.strengths).forEach(r => { if (!(r.impact >= 0) || r.n < 10) fail('진단 값 범위', { key: r.key, impact: r.impact, n: r.n }); });
     const e = I.explain(G[0]);
-    if (Math.abs(e.rank + e.combat + (e.elim || 0) + e.other - e.inGame) > 1e-9) fail('판 해설 합계', e);
+    if (Math.abs(e.rank + e.combat + (e.elim || 0) + (e.lobby || 0) + e.other - e.inGame) > 1e-9) fail('판 해설 합계', e);
+    // 로비 보정: 팀·로비 평균을 알면 나눠서 보이고, 합계는 그대로. 강한 팀일수록 깎인다
+    const eL = I.explain(Object.assign({}, G[0], { teamAvgRp: 7600, lobbyAvgRp: 7200 })), eW = I.explain(Object.assign({}, G[0], { teamAvgRp: 6800, lobbyAvgRp: 7200 }));
+    if (eL.lobby == null || Math.abs(eL.rank + eL.combat + (eL.elim || 0) + eL.lobby + eL.other - eL.inGame) > 1e-9) fail('판 해설 합계(로비 보정)', eL);
+    if (!(eL.lobby < 0 && eW.lobby > 0)) fail('로비 보정 방향', [eL.lobby, eW.lobby]);
     const p = I.reshape(I.rankDist(G), 0.2, 0.25, 0.2);
     if (Math.abs(p.reduce((a, b) => a + b, 0) - 1) > 1e-9) fail('계산기 비율 합 1 아님', p);
     const gr = I.grade('avgRank', 3.5, 200); if (!gr || gr.level !== 4) fail('등급: 평균 3.5등은 매우 좋음', gr);
@@ -144,6 +148,7 @@ for (let rep = 0; rep < 20; rep++) {
     if (lv('deaths', tc.deaths * 0.75) !== 4 || lv('deaths', tc.deaths * 1.25) !== 0) fail('등급: 데스는 적을수록 좋음', [lv('deaths', tc.deaths * 0.75), lv('deaths', tc.deaths * 1.25)]);
     if (lv('kp', tc.kp + 0.1) !== 4 || lv('kp', tc.kp - 0.05) !== 1) fail('등급: 킬 관여율 %p', [lv('kp', tc.kp + 0.1), lv('kp', tc.kp - 0.05)]);
     if (I.grade('kda', 3, 5, { base: tc.kda }) !== null) fail('등급: 10판 미만은 판정 안 함');
+    if (lv('dpm', tc.dpm * 1.25) !== 4 || lv('dpm', tc.dpm * 0.85) !== 1) fail('등급: 분당 딜', [lv('dpm', tc.dpm * 1.25), lv('dpm', tc.dpm * 0.85)]);
     if (I.grade('top3Rate', 0.4, 5) !== null) fail('등급: 10판 미만은 판정 안 함');
   } catch (e) { fail('진단 예외', null, e.stack.split('\n').slice(0, 3).join(' | ')); }
 }

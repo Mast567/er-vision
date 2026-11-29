@@ -33,19 +33,22 @@ const Insight = (() => {
     //   · 크레딧 +0.42 · 받은 피해 +0.34 · 시야 +0.16 · 데스 −0.03 · 킬 관여율 −0.05. 딜량·시야·크레딧·받은 피해는 생존 시간과 0.57~0.93으로 묶여 있다
     // (11-29 이전에 적었던 시야 −0.22·딜량 +0.10은 티어를 섞어 잰 잘못된 값)
     combat: {
-      iron: { ka: 5.55, deaths: 2.33, kda: 2.38, kp: 0.767, dmg: 9952, dpm: 674, vision: 10.7, taken: 11234, credits: 769 },
-      bronze: { ka: 5.89, deaths: 2.39, kda: 2.46, kp: 0.76, dmg: 10915, dpm: 719, vision: 12.6, taken: 11730, credits: 811 },
-      silver: { ka: 5.87, deaths: 2.32, kda: 2.53, kp: 0.753, dmg: 11219, dpm: 742, vision: 14.1, taken: 12381, credits: 827 },
-      gold: { ka: 6.55, deaths: 2.58, kda: 2.54, kp: 0.78, dmg: 13251, dpm: 836, vision: 16.4, taken: 13848, credits: 901 },
-      platinum: { ka: 7.17, deaths: 2.75, kda: 2.6, kp: 0.751, dmg: 14826, dpm: 883, vision: 19.8, taken: 15322, credits: 994 },
-      diamond: { ka: 7.4, deaths: 3.03, kda: 2.45, kp: 0.755, dmg: 15238, dpm: 853, vision: 24.0, taken: 16149, credits: 1044 },
-      meteorite: { ka: 7.43, deaths: 3.17, kda: 2.34, kp: 0.743, dmg: 15191, dpm: 864, vision: 25.7, taken: 16989, credits: 1049 },
-      mithril: { ka: 8.68, deaths: 2.89, kda: 3.0, kp: 0.801, dmg: 20410, dpm: 1168, vision: 30.8, taken: 15617, credits: 1106 }
+      iron: { ka: 5.55, deaths: 2.33, kda: 2.38, kp: 0.767, dmg: 9952, dpm: 674, vision: 10.7, taken: 11234, credits: 769, trade: 0.886, lowTrade: 0.51 },
+      bronze: { ka: 5.89, deaths: 2.39, kda: 2.46, kp: 0.76, dmg: 10915, dpm: 719, vision: 12.6, taken: 11730, credits: 811, trade: 0.93, lowTrade: 0.466 },
+      silver: { ka: 5.87, deaths: 2.32, kda: 2.53, kp: 0.753, dmg: 11219, dpm: 742, vision: 14.1, taken: 12381, credits: 827, trade: 0.906, lowTrade: 0.456 },
+      gold: { ka: 6.55, deaths: 2.58, kda: 2.54, kp: 0.78, dmg: 13251, dpm: 836, vision: 16.4, taken: 13848, credits: 901, trade: 0.957, lowTrade: 0.43 },
+      platinum: { ka: 7.17, deaths: 2.75, kda: 2.6, kp: 0.751, dmg: 14826, dpm: 883, vision: 19.8, taken: 15322, credits: 994, trade: 0.968, lowTrade: 0.379 },
+      diamond: { ka: 7.4, deaths: 3.03, kda: 2.45, kp: 0.755, dmg: 15238, dpm: 853, vision: 24.0, taken: 16149, credits: 1044, trade: 0.944, lowTrade: 0.401 },
+      meteorite: { ka: 7.43, deaths: 3.17, kda: 2.34, kp: 0.743, dmg: 15191, dpm: 864, vision: 25.7, taken: 16989, credits: 1049, trade: 0.894, lowTrade: 0.466 },
+      mithril: { ka: 8.68, deaths: 2.89, kda: 3.0, kp: 0.801, dmg: 20410, dpm: 1168, vision: 30.8, taken: 15617, credits: 1106, trade: 1.307, lowTrade: 0.207 }
     },
     // 전투 등급 경계: 같은 티어 평균 대비. 선수 132명의 판당 킬+어시가 가운데 값의 ±10%(25·75%)와 ±20%(10·90%)에 퍼져 있어서 그 폭을 쓴다.
     // 킬 관여율은 선수 사이 분포 자료가 없어 ±4%p·±8%p (추정 기준)
-    combatSteps: { ka: [0.10, 0.20], deaths: [0.10, 0.20], kda: [0.12, 0.25], kp: [0.04, 0.08] },
-    combatSd: { ka: 4.6, deaths: 1.45 }
+    // 분당 딜은 선수 사이 분포 자료가 없어 킬+어시와 같은 폭(추정 기준)
+    combatSteps: { ka: [0.10, 0.20], deaths: [0.10, 0.20], kda: [0.12, 0.25], kp: [0.04, 0.08], dpm: [0.10, 0.20] },
+    combatSd: { ka: 4.6, deaths: 1.45, dpm: 380.7 },
+    // 로비 보정: 우리 팀 평균 MMR − 로비 평균 → 공식(등수·킬·어시·팀 전멸)으로 설명 못 한 게임 안 RP의 평균 (2026-11-29, 6,906줄)
+    lobbyAdj: [[-300, 2.8], [-100, 1.4], [100, 0.7], [300, -0.5], [Infinity, -7.4]]
   };
   const tierCombat = tierName => BENCH.combat[TIER_KEY[tierName]] || BENCH.combat.diamond;
   const TIER_KEY = { 아이언: 'iron', 브론즈: 'bronze', 실버: 'silver', 골드: 'gold', 플래티넘: 'platinum', 다이아몬드: 'diamond', 메테오라이트: 'meteorite', 미스릴: 'mithril', 데미갓: 'mithril', 이터니티: 'mithril' };
@@ -87,13 +90,16 @@ const Insight = (() => {
   }
 
   // ---- 판 하나 풀어 보기: 게임 안 RP = 등수 점수 + 킬·어시 + 팀 전멸 + 기타(보정)
+  const lobbyAdjOf = gap => gap == null ? null : BENCH.lobbyAdj.find(([lim]) => gap < lim)[1];
   function explain(g) {
     const rank = BENCH.rankPts[(g.gameRank || 8) - 1] ?? 0;
     const combat = (g.kills || 0) * BENCH.perKill + (g.assists || 0) * BENCH.perAssist;
     // 팀 전멸 수가 없는 옛 경기는 그 몫을 "기타"에 둔다
     const elim = g.teamElim == null ? null : g.teamElim * BENCH.perElim;
+    // 로비 보정: 팀·로비 평균 RP를 아는 판만 (경기 상세에서 얻음). 모르면 "기타"에 둔다
+    const gap = g.teamAvgRp != null && g.lobbyAvgRp != null ? g.teamAvgRp - g.lobbyAvgRp : null, lobby = lobbyAdjOf(gap);
     const inGame = g.rpGain ?? (g.rpChange - (g.entryCost || 0));
-    return { rank, combat, elim, other: inGame - rank - combat - (elim || 0), inGame, entry: g.entryCost || 0, total: g.rpChange };
+    return { rank, combat, elim, lobby, other: inGame - rank - combat - (elim || 0) - (lobby || 0), inGame, entry: g.entryCost || 0, total: g.rpChange };
   }
   // 여러 판 평균과, 같은 티어 선수의 평균(실측)
   function decompose(G, tierName) {
@@ -102,8 +108,10 @@ const Insight = (() => {
     const known = E.filter(e => e.elim != null);
     // 팀 전멸 수가 있는 판이 80% 미만이면 비교하지 않는다 (없는 판은 0이 아니라 모름)
     const elim = known.length >= E.length * 0.8 ? mean(known.map(e => e.elim)) : null;
+    const knownLobby = E.filter(e => e.lobby != null);
+    const lobby = knownLobby.length >= E.length * 0.8 ? mean(knownLobby.map(e => e.lobby)) : null;
     return {
-      mine: { rank: avg('rank'), combat: avg('combat'), elim, other: avg('other'), entry: avg('entry'), total: avg('total') },
+      mine: { rank: avg('rank'), combat: avg('combat'), elim, lobby, other: avg('other'), entry: avg('entry'), total: avg('total') },
       tier: { rank: mean(BENCH.rankPts), combat: tb.kills * BENCH.perKill + tb.assists * BENCH.perAssist, elim: elim == null ? null : tb.elim * BENCH.perElim, entry: -tb.entry }
     };
   }
@@ -190,5 +198,5 @@ const Insight = (() => {
     });
   }
 
-  return { BENCH, LEVELS, tierBench, tierCombat, breakEvenRank, lobbyExpect, grade, explain, decompose, rankDist, expectedRp, reshape, diagnose, weekTrack, sign };
+  return { BENCH, LEVELS, tierBench, tierCombat, lobbyAdjOf, breakEvenRank, lobbyExpect, grade, explain, decompose, rankDist, expectedRp, reshape, diagnose, weekTrack, sign };
 })();
