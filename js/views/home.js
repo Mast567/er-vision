@@ -115,7 +115,7 @@
     const sec = (title, note, rows) => el('div', { class: 'met-sec' }, [el('div', { class: 'met-sec-h' }, [el('b', {}, title), el('span', { class: 'mu small' }, note)]), el('div', { class: 'met-list' }, rows)]);
     return H.card(`핵심 지표 · 최근 ${n}판`, [
       el('div', { class: 'met-cols' }, [sec('결과', '등수와 탈락', result), sec('전투', `${tier.tier} 평균과 비교`, combat), sec('참고', '등급 없이 숫자만', refs)]),
-      el('p', { class: 'mu small' }, `참고 칸은 등수가 같을 때 RP와 관련이 약하거나(딜량 +0.10, 받은 피해 0.00) 오히려 반대(시야 −0.22)라서 등급을 붙이지 않습니다. 띠 가운데가 기준(결과: 지난 시즌 선수 분포의 가운데, 전투: ${tier.tier} 평균), 오른쪽일수록 좋음. 점은 나. "참고"가 붙은 등급은 판수가 적거나 오차를 빼면 바뀔 수 있다는 뜻.`)
+      el('p', { class: 'mu small' }, `참고 칸은 오래 살아남을수록 저절로 커지는 숫자가 많아서 등급을 붙이지 않습니다. 띠 가운데가 기준(결과: 지난 시즌 선수 분포의 가운데, 전투: ${tier.tier} 평균), 오른쪽일수록 좋음. 점은 나. "참고"가 붙은 등급은 판수가 적거나 오차를 빼면 바뀔 수 있다는 뜻.`)
     ], { note: `기준 실측 ${Insight.BENCH.measuredAt}` });
   }
   // ---- 주간 RP: 주마다 마지막 RP
