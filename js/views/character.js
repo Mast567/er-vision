@@ -49,7 +49,7 @@
     const p = c.perf;
     return H.card(null, [
       el('div', { class: 'cg-head' }, [H.charIcon(code, 56), el('div', {}, [el('div', { class: 'cg-name' }, [Analysis.charName(code, ERV.ref().meta), el('span', { class: 'cg-arch' }, CharGuide.ARCH[c.arch])]),
-        el('p', { class: 'mu' }, CharGuide.ARCH_TEXT[c.arch] + ` 표본 ${UI.fmtI(c.n)}판.`)])]),
+        el('p', { class: 'mu' }, CharGuide.ARCH_TEXT[c.arch] + ` 표본 ${UI.fmtI(c.n)}판. 성향은 공식 역할이 아니라 팀 안에서 맡은 몫으로 나눈 것입니다.`)])]),
       el('div', { class: 'grid kpi k3' }, [
         H.tile('같은 티어 대비 등수', sgn(-p.rankRel, 2) + '등', Math.abs(p.rankRel) < p.rankSe * 2 ? '평균과 차이 작음' : p.rankRel < 0 ? '평균보다 높음' : '평균보다 낮음'),
         H.tile('TOP3에서 1등으로 끝낸 비율', fmtP(c.close), `전체 ${fmtP(o.close)} · 마무리 힘`),
@@ -106,7 +106,7 @@
       const c = d.chars[code], L = ranked.filter(g => g.characterNum === code), tier = ranked.length ? H.myTier(ranked) : null;
       const cmp = compareCard(c, L, tier && tier.rp);
       box.append(
-        el('div', { class: 'cg-bar' }, [picker(G, codes, code), el('span', { class: 'mu small' }, `표본 ${UI.fmtI(d.games)}판 · 선수 기록 ${UI.fmtI(d.rows)}줄 · 잰 날 ${d.measuredAt}`)]),
+        el('div', { class: 'cg-bar' }, [picker(G, codes, code), el('span', { class: 'mu small' }, `표본 ${UI.fmtI(d.games)}판 (${d.from} ~ ${d.to}) · 선수 기록 ${UI.fmtI(d.rows)}줄 · 밸런스 패치가 나오면 다시 잽니다`)]),
         el('div', { class: 'grid two top' }, [profileCard(c, code, G), tipsCard(c, L, tier && tier.rp)]),
         cmp ? el('div', { class: 'grid two top' }, [cmp, sourceCard(c)]) : el('div', { class: 'grid two top' }, [sourceCard(c), driverCard(c)]),
         cmp ? driverCard(c) : null,
