@@ -43,13 +43,13 @@ const CharGuide = (() => {
     if (!opts || !opts.length || n < 5) return out;
     const useOf = code => L.filter(g => Number(g[field]) === code).length / n;
     const best = opts.filter(o => o.rankDiff != null && o.rankDiff <= -0.25 && o.sure >= 1).sort((a, b) => a.rankDiff - b.rankDiff)[0];
-    if (best && useOf(best.code) < 0.3) out.push({ level: 'tip', sure: best.sure, weight: -best.rankDiff,
+    if (best && useOf(best.code) < 0.3) out.push({ kind: 'build', level: 'tip', sure: best.sure, weight: -best.rankDiff,
       title: `${label} 추천: ${nameOf(best.code)}`,
       text: `이 캐릭터에서 이 선택을 한 판은 다른 선택보다 평균 ${Math.abs(best.rankDiff).toFixed(2)}등 높았습니다(${best.n}판). 내 판에서 고른 비율은 ${Math.round(useOf(best.code) * 100)}%입니다.` });
     const counts = {}; L.forEach(g => { if (g[field] != null) counts[g[field]] = (counts[g[field]] || 0) + 1; });
     const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
     const mineOpt = top && top[1] / n >= 0.5 ? opts.find(o => o.code === Number(top[0])) : null;
-    if (mineOpt && mineOpt.rankDiff != null && mineOpt.rankDiff >= 0.25 && mineOpt.sure >= 1 && (!best || best.code !== mineOpt.code)) out.push({ level: 'warn', sure: mineOpt.sure, weight: mineOpt.rankDiff,
+    if (mineOpt && mineOpt.rankDiff != null && mineOpt.rankDiff >= 0.25 && mineOpt.sure >= 1 && (!best || best.code !== mineOpt.code)) out.push({ kind: 'build', level: 'warn', sure: mineOpt.sure, weight: mineOpt.rankDiff,
       title: `${label} 점검: ${nameOf(mineOpt.code)}`,
       text: `내가 주로 고르는 이 선택은 이 캐릭터에서 다른 선택보다 평균 ${mineOpt.rankDiff.toFixed(2)}등 낮았습니다(${mineOpt.n}판). 내 판의 ${Math.round(top[1] / n * 100)}%가 이 선택입니다.` });
     return out;
@@ -85,8 +85,75 @@ const CharGuide = (() => {
     if (!out.length) out.push({ level: 'info', title: '같은 캐릭터 선수와 비슷합니다', text: '눈에 띄게 낮거나 높은 지표가 없습니다. 아래 빌드 표에서 성적이 좋은 선택을 참고하세요.' });
     return { me, bench: b, tips: out.slice(0, 5) };
   }
+  // ---- 플레이 리포트: 내 판을 같은 캐릭터·같은 구간 선수와 견줘 "어떻게 플레이하고, 그래서 RP가 어떻게 됐고, 무엇을 바꾸면 되나"
+  const PTS = [71.4, 38.8, 28.2, 14.0, 4.0, 5.1, -1.4, 0.8];
+  // 지표마다: 이름, 형식, 높을 때·낮을 때 문장(스타일), 할 일(플러스 판 쪽으로)
+  const DIM = {
+    kpm: { name: '분당 킬+어시', f: x => x.toFixed(2), hi: '교전에 자주 참여합니다', lo: '교전 참여가 적습니다', act: '교전 참여를 늘리세요. 팀이 싸울 때 함께 있는 판이 플러스로 끝납니다' },
+    k1: { name: '초반 킬', f: x => x.toFixed(2), hi: '초반부터 킬을 챙깁니다', lo: '초반 킬이 적습니다', act: '초반(1페이즈)에 이길 수 있는 교전에서 킬을 챙기세요' },
+    d1: { name: '초반 데스', f: x => x.toFixed(2), hi: '초반에 자주 죽습니다', lo: '초반에 잘 죽지 않습니다', act: '초반(1페이즈) 교전에서 죽지 않는 것이 먼저입니다' },
+    killShare: { name: '킬+어시 중 킬 비율', f: x => Math.round(x * 100) + '%', hi: '킬을 직접 마무리하는 편입니다', lo: '킬보다 어시를 챙기는 편입니다', act: x => x > 0 ? '마무리를 직접 챙기는 판이 플러스로 끝납니다' : '킬 욕심보다 팀과 같이 싸워 어시를 챙기는 판이 플러스로 끝납니다' },
+    mpm: { name: '분당 사냥 딜', f: x => fmtI(x), hi: '야생동물 사냥을 많이 합니다', lo: '야생동물 사냥이 적습니다', act: '사냥으로 성장 속도를 올리세요' },
+    trade: { name: '딜 교환비', f: x => x.toFixed(2), hi: '교전에서 주는 피해가 받는 피해보다 많습니다', lo: '교전에서 받는 피해가 많습니다', act: '먼저 맞고 시작하는 싸움, 불리한 싸움을 줄이세요' },
+    dpm: { name: '분당 딜', f: x => fmtI(x), hi: '딜을 많이 넣습니다', lo: '딜이 적은 편입니다', act: '교전에서 딜을 더 넣어야 합니다' },
+    vpm: { name: '분당 시야', f: x => x.toFixed(2), hi: '시야를 많이 봅니다', lo: '시야를 적게 봅니다', act: '시야를 더 챙기세요' },
+    early: { name: '10분 안 탈락', f: x => Math.round(x * 100) + '%', hi: '10분 안에 끝나는 판이 많습니다', lo: '초반에 거의 탈락하지 않습니다' }
+  };
+  const BADHI = { d1: 1, early: 1 };   // 높을수록 나쁜 지표
+  const fmtI = x => Math.round(x).toLocaleString('ko-KR');
+  function myPlay(L) {
+    const n = L.length, m = f => { const v = L.map(f).filter(x => x != null && isFinite(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+    const per = (g, k) => g.surviveMin > 0 ? k / g.surviveMin : null;
+    const sumD = L.reduce((t, g) => t + (g.dmgDealt || 0), 0), sumT = L.reduce((t, g) => t + (g.dmgTaken || 0), 0);
+    return { n,
+      dpm: m(g => per(g, g.dmgDealt || 0)), kpm: m(g => per(g, (g.kills || 0) + (g.assists || 0))), k1: m(g => g.k1), d1: m(g => g.d1),
+      killShare: m(g => (g.kills || 0) + (g.assists || 0) ? (g.kills || 0) / ((g.kills || 0) + (g.assists || 0)) : null), mpm: m(g => g.monsterDmg == null ? null : per(g, g.monsterDmg)),
+      vpm: m(g => g.vision == null ? null : per(g, g.vision)), trade: sumT ? sumD / sumT : null, early: m(g => g.early ? 1 : 0),
+      rankPts: m(g => PTS[(g.gameRank || 8) - 1]), killPts: m(g => (g.kills || 0) * 2.42), astPts: m(g => (g.assists || 0) * 2.56), elimPts: m(g => g.teamElim == null ? null : g.teamElim * 6.09),
+      entry: m(g => g.entryCost), net: m(g => g.rpChange) };
+  }
+  function playFor(c, band) {
+    const order = { low: ['low', 'mid', 'high'], mid: ['mid', 'high', 'low'], high: ['high', 'mid', 'low'] }[band || 'high'];
+    for (const b of order) if (c.play && c.play[b]) return { band: b, ...c.play[b] };
+    return null;
+  }
+  function report(c, L, rp, charName) {
+    const P = playFor(c, bandOf(rp)), me = L.length ? myPlay(L) : null, out = { band: P && P.band, me, P };
+    if (!P) return out;
+    const sd = k => k === 'early' ? Math.sqrt(Math.max(0.01, P.all.early * (1 - P.all.early))) : P.sd[k];
+    // 이 캐릭터로 올리는 판의 특징: 플러스 판과 마이너스 판의 차이(판 하나 표준편차 단위). 탈락·생존 시간은 결과라서 뺀다
+    out.recipe = Object.keys(DIM).filter(k => k !== 'early' && P.plus[k] != null && P.minus[k] != null && sd(k))
+      .map(k => ({ k, z: (P.plus[k] - P.minus[k]) / sd(k), plus: P.plus[k], minus: P.minus[k] })).filter(r => Math.abs(r.z) >= 0.15).sort((a, b) => Math.abs(b.z) - Math.abs(a.z)).slice(0, 4);
+    if (!me || me.n < 5) return out;
+    // 내 스타일: 같은 구간 이 캐릭터 평균과의 차이, 판수로 나눈 오차 기준
+    out.style = Object.keys(DIM).filter(k => me[k] != null && P.all[k] != null && sd(k)).map(k => {
+      const t = (me[k] - P.all[k]) / (sd(k) / Math.sqrt(me.n)), z = (me[k] - P.all[k]) / sd(k);
+      return { k, t, z, me: me[k], avg: P.all[k], text: z > 0 ? DIM[k].hi : DIM[k].lo, bad: BADHI[k] ? z > 0 : (k === 'killShare' || k === 'vpm' || k === 'mpm') ? null : z < 0 };
+    }).filter(x => Math.abs(x.z) >= 0.15 && Math.abs(x.t) >= 1).sort((a, b) => Math.abs(b.t) - Math.abs(a.t)).slice(0, 4);
+    // 결론: 판당 RP와 그 구성. 같은 구간 이 캐릭터 평균과의 차이가 가장 큰 부분
+    const parts = [['등수 점수', 'rankPts'], ['킬·어시 점수', null], ['팀 전멸 점수', 'elimPts'], ['입장료', 'entry']].map(([name, k]) => {
+      const mine = k ? me[k] : me.killPts + me.astPts, avg = k ? P.all[k] : P.all.killPts + P.all.astPts;
+      return { name, mine, avg, diff: mine == null || avg == null ? null : mine - avg };
+    }).filter(x => x.diff != null);
+    // 가장 큰 차이는 플레이로 바꿀 수 있는 것(등수·킬어시·팀 전멸) 중에서. 입장료는 티어에 따라 정해진다
+    const main = parts.filter(x => x.name !== '입장료').sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))[0];
+    out.verdict = { net: me.net, avgNet: P.all.net, parts, main };
+    // 할 일: 올리는 판의 특징 중 내가 마이너스 판 쪽에 있는 것
+    out.actions = out.recipe.filter(r => me[r.k] != null).map(r => ({ ...r, me: me[r.k], pos: (me[r.k] - r.minus) / (r.plus - r.minus) })).filter(r => r.pos < 0.5).slice(0, 3)
+      .map(r => ({ k: r.k, text: typeof DIM[r.k].act === 'function' ? DIM[r.k].act(r.plus - r.minus) : DIM[r.k].act, me: r.me, plus: r.plus, minus: r.minus }));
+    // 스타일에서 나쁘게 나온 초반 탈락·초반 데스·교환비는, 올린 판 비교에 없더라도 할 일에 넣는다 (평균 쪽으로)
+    const ACT_EXTRA = { early: '초반 10분을 넘기는 것이 먼저입니다. 첫 교전을 고르고, 불리하면 빠지세요', d1: DIM.d1.act, trade: DIM.trade.act };
+    (out.style || []).filter(x => x.bad === true && ACT_EXTRA[x.k] && !out.actions.some(a => a.k === x.k)).forEach(x => out.actions.unshift({ k: x.k, text: ACT_EXTRA[x.k], me: x.me, plus: x.avg, target: 'avg' }));
+    out.actions = out.actions.slice(0, 4);
+    // 결론과 스타일 잇기: 등수 점수를 잃는데 초반 탈락·초반 데스가 많으면 그 때문이라고 말한다
+    const bad = k => (out.style || []).some(x => x.k === k && x.bad === true);
+    if (main && main.name === '등수 점수' && main.diff < 0) out.verdict.why = bad('early') ? '10분 안에 끝나는 판이 많아 등수 점수를 잃고 있습니다.' : bad('d1') ? '초반에 자주 죽어 등수 점수를 잃고 있습니다.' : bad('trade') ? '교전에서 받는 피해가 많아 끝까지 살아남지 못하는 판이 많습니다.' : null;
+    if (main && main.name === '킬·어시 점수' && main.diff < 0) out.verdict.why = (out.style || []).some(x => x.k === 'kpm' && x.z < 0) ? '교전 참여가 적어 킬·어시 점수가 덜 쌓입니다.' : null;
+    out.keep = out.recipe.filter(r => me[r.k] != null && (me[r.k] - r.minus) / (r.plus - r.minus) >= 0.8).map(r => r.k);
+    return out;
+  }
   const pct = x => (x * 100).toFixed(0) + '%';
   const fmtR = r => r == null ? '-' : (r > 0 ? '+' : '') + r.toFixed(2);
-  return { load, ARCH, ARCH_TEXT, DRIVER, bandOf, benchFor, mine, tips, fmtR, get data() { return data; } };
+  return { load, ARCH, ARCH_TEXT, DRIVER, DIM, bandOf, benchFor, mine, tips, report, fmtR, get data() { return data; } };
 })();
 if (typeof module !== 'undefined') module.exports = CharGuide;

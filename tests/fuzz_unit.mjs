@@ -172,6 +172,18 @@ const CG = ctx.CharGuide;
   if (r.some(x => x.level === 'warn') || !r.some(x => x.level === 'good')) fail('가이드: 잘하는 경우', r.map(x => x.title));
   // 판수가 적으면 비교하지 않음
   if (CG.tips(c, bad.slice(0, 3), 6000, names).tips[0].level !== 'info') fail('가이드: 5판 미만');
+  // 플레이 리포트: 초반에 자주 죽고 교환비가 낮은 사람 → 스타일·할 일에 그게 나오고, 음전 결론
+  const st = (o) => Object.assign({ dpm: 900, kpm: 0.4, k1: 0.4, d1: 0.5, killShare: 0.37, mpm: 4000, vpm: 1.2, kp: 0.75, early: 0.1, mins: 18, trade: 1.4, rankPts: 21, killPts: 6.5, astPts: 11, elimPts: 23, entry: -50, net: 11, n: 500 }, o);
+  c.play = { high: { all: st({}), plus: st({ d1: 0.4, trade: 1.6, kpm: 0.47 }), minus: st({ d1: 0.6, trade: 1.2, kpm: 0.33 }), plusRate: 0.44,
+    sd: { dpm: 360, kpm: 0.2, k1: 0.65, d1: 0.6, killShare: 0.23, mpm: 1300, vpm: 0.5, kp: 0.2, early: 0.3, mins: 6, trade: 0.46 } } };
+  const weak = Array.from({ length: 30 }, (_, i) => game({ d1: 1, k1: 0, dmgDealt: 9000, dmgTaken: 14000, kills: 2, assists: 3, gameRank: 6, rpChange: -40, entryCost: -50, teamElim: 2, monsterDmg: 70000 }));
+  const rep = CG.report(c, weak, 6000, '가');
+  if (!rep.verdict || rep.verdict.net >= 0) fail('리포트: 음전 결론', rep.verdict);
+  const sk = (rep.style || []).map(x => x.k);
+  if (!sk.includes('d1') || !sk.includes('trade')) fail('리포트: 스타일에 초반 데스·교환비', sk);
+  const ak = (rep.actions || []).map(x => x.k);
+  if (!ak.includes('d1') || !ak.includes('trade')) fail('리포트: 할 일에 초반 데스·교환비', ak);
+  if (CG.report(c, weak.slice(0, 3), 6000, '가').verdict) fail('리포트: 5판 미만은 결론 없음');
   if (CG.bandOf(2000) !== 'low' || CG.bandOf(3000) !== 'mid' || CG.bandOf(7000) !== 'high') fail('가이드: 티어 구간');
   if (CG.benchFor(c, 'low').band !== 'high') fail('가이드: 없는 구간은 가까운 구간으로');
 }

@@ -19,10 +19,40 @@
   }
   const confChip = s => el('span', { class: 'conf' + (s >= 2 ? ' hi' : '') }, s >= 2 ? '확실' : s >= 1 ? '참고' : '차이 작음');
 
+  // ---- 나의 플레이 리포트
+  function reportCard(c, code, L, rp) {
+    const name = Analysis.charName(code, ERV.ref().meta), r = CharGuide.report(c, L, rp, name), D = CharGuide.DIM;
+    const bandName = ({ low: '아이언~실버', mid: '골드~플래티넘', high: '다이아몬드 이상' })[r.band] || '';
+    const body = [];
+    if (r.verdict) {
+      const v = r.verdict, plus = v.net >= 0;
+      body.push(el('div', { class: 'rp-verdict ' + (plus ? 'pos' : 'neg') }, [
+        el('div', { class: 'rp-big num' }, (plus ? '+' : '−') + Math.abs(v.net).toFixed(1)),
+        el('div', {}, [el('b', {}, `${name}로 최근 ${r.me.n}판, 판당 ${plus ? '양전' : '음전'}입니다.`),
+          el('p', {}, `같은 구간(${bandName}) ${name} 평균은 판당 ${v.avgNet >= 0 ? '+' : '−'}${Math.abs(v.avgNet).toFixed(1)}입니다. 플레이로 바꿀 수 있는 부분 중 가장 크게 차이 나는 곳은 ${v.main.name}(${v.main.diff >= 0 ? '+' : '−'}${Math.abs(v.main.diff).toFixed(1)})입니다.${v.why ? ' ' + v.why : ''}`)])
+      ]));
+      body.push(el('div', { class: 'rp-parts' }, v.parts.map(p => el('div', { class: 'rp-part' }, [el('span', { class: 'mu small' }, p.name), el('b', { class: 'num ' + (p.diff >= 0 ? 'pos' : 'neg') }, (p.diff >= 0 ? '+' : '−') + Math.abs(p.diff).toFixed(1)),
+        el('span', { class: 'mu small num' }, `나 ${p.mine.toFixed(1)} · 평균 ${p.avg.toFixed(1)}`)]))));
+    } else body.push(el('p', { class: 'mu' }, `${name} 랭크 판이 ${L.length}판입니다. 5판부터 내 플레이를 읽습니다. 아래는 같은 구간 ${name} 선수들의 특징입니다.`));
+    if (r.style && r.style.length) body.push(el('div', { class: 'rp-sec' }, [el('h4', {}, `당신의 ${name}`),
+      el('ul', { class: 'rp-list' }, r.style.map(x => el('li', { class: x.bad === true ? 'bad' : x.bad === false ? 'good' : '' }, [x.text + '. ', el('span', { class: 'mu small num' }, `${D[x.k].name} ${D[x.k].f(x.me)} · 평균 ${D[x.k].f(x.avg)}`)])))]));
+    else if (r.verdict) body.push(el('div', { class: 'rp-sec' }, [el('h4', {}, `당신의 ${name}`), el('p', { class: 'mu' }, '같은 구간 선수와 눈에 띄게 다른 플레이 지표가 없습니다.')]));
+    if (r.recipe && r.recipe.length) body.push(el('div', { class: 'rp-sec' }, [el('h4', {}, `${name}로 RP를 올린 판은 이랬습니다`),
+      el('ul', { class: 'rp-list' }, r.recipe.map(x => el('li', {}, [`${D[x.k].name}: 플러스 판 `, el('b', { class: 'num' }, D[x.k].f(x.plus)), ', 마이너스 판 ', el('b', { class: 'num' }, D[x.k].f(x.minus)),
+        r.keep && r.keep.includes(x.k) ? el('span', { class: 'rp-ok' }, ' 내 판도 플러스 쪽') : null]))),
+      el('p', { class: 'mu small' }, `같은 구간 ${name} 표본 ${(r.P.all.n).toLocaleString('ko-KR')}판 중 RP가 오른 판 ${Math.round(r.P.plusRate * 100)}%와 나머지를 비교했습니다. 오른 판의 결과이기도 해서, 그대로 하면 오른다는 보장은 아닙니다.`)]));
+    if (r.actions && r.actions.length) body.push(el('div', { class: 'rp-sec' }, [el('h4', {}, '그래서 할 일'),
+      el('ol', { class: 'rp-list act' }, r.actions.map(a => el('li', {}, [el('b', {}, a.text + '.'), ' ', el('span', { class: 'mu small num' }, `${D[a.k].name} 지금 ${D[a.k].f(a.me)} → ${a.target === 'avg' ? '같은 구간 평균' : '플러스 판'} ${D[a.k].f(a.plus)}`)])))]));
+    else if (r.verdict && r.recipe && r.recipe.length) body.push(el('div', { class: 'rp-sec' }, [el('h4', {}, '그래서 할 일'), el('p', {}, '올린 판의 특징 대부분에서 이미 플러스 판 쪽에 있습니다. 아래 빌드 점검을 확인하세요.')]));
+    return H.card(`나의 ${name} 리포트`, body, { note: r.band ? `비교: ${bandName} ${name} 선수` : '' });
+  }
+
   function tipsCard(c, L, rp) {
-    const r = CharGuide.tips(c, L, rp, Analysis.nameOf);
+    const all = CharGuide.tips(c, L, rp, Analysis.nameOf);
+    const r = Object.assign({}, all, { tips: all.tips.filter(t => t.kind === 'build') });
+    if (!r.tips.length) r.tips = [{ level: 'info', title: L.length < 5 ? '판수가 더 필요합니다' : '빌드는 괜찮습니다', text: L.length < 5 ? '이 캐릭터 판이 5판 이상이면 내 빌드를 표본과 견줍니다.' : '표본에서 확실히 나은 선택을 이미 쓰고 있거나, 큰 차이가 나는 선택이 없습니다.' }];
     const cls = { warn: 'cg-tip warn', tip: 'cg-tip', good: 'cg-tip good', info: 'cg-tip info' };
-    return H.card('맞춤 지침', [
+    return H.card('빌드 점검', [
       el('div', { class: 'cg-tips' }, r.tips.map(t => el('div', { class: cls[t.level] }, [el('div', { class: 'cg-tip-h' }, [el('b', {}, t.title), t.sure != null && t.level !== 'info' ? el('span', { class: 'conf' + (t.sure >= 2 ? ' hi' : '') }, t.sure >= 2 ? '확실' : t.sure >= 1 ? '참고' : '판수 적음') : null]), el('p', {}, t.text)]))),
       r.bench ? el('p', { class: 'mu small' }, `비교 대상: 같은 캐릭터를 한 ${({ low: '아이언~실버', mid: '골드~플래티넘', high: '다이아몬드 이상' })[r.bench.band]} 선수 ${r.bench.n}판. 내 판은 지금 고른 모드·시즌의 랭크 판입니다.`) : null
     ], { note: L.length ? `내 판 ${L.length}판` : '내 판 없음' });
@@ -107,6 +137,7 @@
       const cmp = compareCard(c, L, tier && tier.rp);
       box.append(
         el('div', { class: 'cg-bar' }, [picker(G, codes, code), el('span', { class: 'mu small' }, `표본 ${UI.fmtI(d.games)}판 (${d.from} ~ ${d.to}) · 선수 기록 ${UI.fmtI(d.rows)}줄 · 밸런스 패치가 나오면 다시 잽니다`)]),
+        reportCard(c, code, L, tier && tier.rp),
         el('div', { class: 'grid two top' }, [profileCard(c, code, G), tipsCard(c, L, tier && tier.rp)]),
         cmp ? el('div', { class: 'grid two top' }, [cmp, sourceCard(c)]) : el('div', { class: 'grid two top' }, [sourceCard(c), driverCard(c)]),
         cmp ? driverCard(c) : null,

@@ -429,3 +429,15 @@ details.evidence[open] > summary { margin-bottom: 8px; }
 .cg-drivers { display: flex; flex-direction: column; gap: 10px; }
 .cg-driver { display: grid; grid-template-columns: minmax(0, 1fr) 56px 150px; gap: 10px; align-items: center; padding-bottom: 8px; border-bottom: 1px solid var(--ln); }
 .cg-driver p { margin: 2px 0 0; }
+/* 나의 플레이 리포트 */
+.rp-verdict { display: flex; gap: 16px; align-items: center; padding: 12px 14px; border-radius: 10px; background: var(--sf2); border: 1px solid var(--ln); }
+.rp-verdict p { margin: 4px 0 0; line-height: 1.6; }
+.rp-big { font-size: 30px; font-weight: 900; min-width: 92px; }
+.rp-verdict.pos .rp-big { color: var(--pos); } .rp-verdict.neg .rp-big { color: var(--neg); }
+.rp-parts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.rp-part { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--ln); }
+.rp-sec { margin-top: 16px; }
+.rp-sec h4 { margin: 0 0 8px; font-size: 15px; }
+.rp-list { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; line-height: 1.6; }
+.rp-list li.bad::marker { color: var(--neg); } .rp-list li.good::marker { color: var(--pos); }
+.rp-ok { color: var(--pos); font-size: 12px; font-weight: 700; }
