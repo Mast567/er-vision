@@ -20,6 +20,8 @@ const Analysis = (() => {
     return hit ? hit.id : 0;
   }
   const areaName = (code, meta) => { if (code == null) return ''; const a = ((meta && meta.areas) || {})[String(code)] || {}; return NAMES.areas[code] || a.ko || a.name || String(code); };
+  // 이름표에서 이름 하나: kind = characters·areas·traits·tactical·weapons. 없으면 null
+  const nameOf = (kind, code) => code == null ? null : ((NAMES[kind] || {})[String(code)] || null);
   const charName = (code, meta) => NAMES.characters[code] || ((meta && meta.characters[code]) || {}).ko || ((meta && meta.characters[code]) || {}).name || String(code);
 
   function enrich(games, meta, seasons) {
@@ -176,5 +178,5 @@ const Analysis = (() => {
   const MODE_ORDER = { 3: 0, 2: 1, 6: 2 };
   function modesIn(G) { return [...new Set(G.map(g => g.mode))].sort((a, b) => (MODE_ORDER[a] ?? 9) - (MODE_ORDER[b] ?? 9)); }
 
-  return { setNames, areaName, charName, tierOf, seasonLabel, MIN_N, MODE_NAME, modesIn, seasonsIn, enrich, summary, groupBy, byCharacter, byCharWeapon, byCore, byTactical, byStartArea, byRange, byWeek, byHour, byRank, byKiller, bySessionIndex, byTeamGap, byLobbyGap, breakEven, masteryCurve, recentVsPrev, survivalBuckets, session, mean, pct };
+  return { setNames, nameOf, areaName, charName, tierOf, seasonLabel, MIN_N, MODE_NAME, modesIn, seasonsIn, enrich, summary, groupBy, byCharacter, byCharWeapon, byCore, byTactical, byStartArea, byRange, byWeek, byHour, byRank, byKiller, bySessionIndex, byTeamGap, byLobbyGap, breakEven, masteryCurve, recentVsPrev, survivalBuckets, session, mean, pct };
 })();

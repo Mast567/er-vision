@@ -408,3 +408,24 @@ details.evidence[open] > summary { margin-bottom: 8px; }
 .met-cols .met-sec + .met-sec { margin-top: 0; padding-top: 0; border-top: 0; }
 .met-cols .met { grid-template-columns: 104px 58px minmax(0, 1fr) auto; gap: 10px; }
 .grid.chart-side { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--gap); }
+/* 실험체 가이드 */
+.cg-bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.cg-pick { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.cg-pick select { min-width: 220px; }
+.cg-head { display: flex; gap: 14px; align-items: center; margin-bottom: 12px; }
+.cg-head .char-icon { border-radius: 12px; }
+.cg-name { font-size: 20px; font-weight: 900; display: flex; align-items: center; gap: 10px; }
+.cg-arch { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--sf2); border: 1px solid var(--ln); color: var(--tx); }
+.cg-shares { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+.cg-share { display: grid; grid-template-columns: 72px minmax(0, 1fr) 56px 36px; gap: 10px; align-items: center; font-size: 13px; }
+.cg-share-bar { height: 8px; border-radius: 4px; background: var(--sf2); overflow: hidden; }
+.cg-share-bar > span { display: block; height: 100%; background: var(--pos); }
+.cg-tips { display: flex; flex-direction: column; gap: 10px; }
+.cg-tip { padding: 10px 12px; border-radius: 8px; background: var(--sf2); border: 1px solid var(--ln); border-left: 3px solid var(--mu); }
+.cg-tip.warn { border-left-color: var(--warn); }
+.cg-tip.good { border-left-color: var(--pos); }
+.cg-tip-h { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.cg-tip p { margin: 4px 0 0; line-height: 1.6; font-size: 13px; }
+.cg-drivers { display: flex; flex-direction: column; gap: 10px; }
+.cg-driver { display: grid; grid-template-columns: minmax(0, 1fr) 56px 150px; gap: 10px; align-items: center; padding-bottom: 8px; border-bottom: 1px solid var(--ln); }
+.cg-driver p { margin: 2px 0 0; }

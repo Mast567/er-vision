@@ -153,6 +153,29 @@ for (let rep = 0; rep < 20; rep++) {
   } catch (e) { fail('진단 예외', null, e.stack.split('\n').slice(0, 3).join(' | ')); }
 }
 
+// ---- 실험체 가이드 맞춤 지침(charguide.js): 일부러 만든 상황에서 맞는 지침이 나오는지
+vm.runInContext(fs.readFileSync(new URL('../js/charguide.js', import.meta.url), 'utf8') + ';this.CharGuide = CharGuide;', ctx);
+const CG = ctx.CharGuide;
+{
+  const bench = { high: { n: 200, ka: 8, kda: 2.5, dpm: 900, vision: 24, trade: 1.0, deaths: 3, early: 0.08, avgRank: 4.2, win: 0.13, rpIn: 65 } };
+  const c = { n: 800, arch: 'carry', bench, drivers: [{ key: 'dpm:toKA', r: 0.55 }, { key: 'trade:toRank', r: 0.36 }, { key: 'd1:toRank', r: -0.1 }, { key: 'k1:toRank', r: 0.02 }],
+    cores: [{ code: 1, n: 500, share: 0.6, avgRank: 4.4, rankDiff: 0.4, sure: 2 }, { code: 2, n: 300, share: 0.4, avgRank: 3.9, rankDiff: -0.5, sure: 2 }], weapons: [], tactical: [], areas: [] };
+  const game = (o) => Object.assign({ gameRank: 4, kills: 4, assists: 4, deaths: 3, surviveMin: 18, dmgDealt: 16200, dmgTaken: 16000, vision: 24, early: false, core: 1, mode: 3 }, o);
+  const names = () => null;
+  // 초반 탈락 많음 + 분당 딜 낮음 + 나쁜 코어 주로 씀 + 좋은 코어 안 씀
+  const bad = Array.from({ length: 30 }, (_, i) => game({ early: i < 9, dmgDealt: 9000 }));
+  const t = CG.tips(c, bad, 6000, names).tips.map(x => x.title).join(' / ');
+  ['초반 탈락', '분당 딜', '코어 특성 추천: 특성 2', '코어 특성 점검: 특성 1'].forEach(w => { if (!t.includes(w)) fail('가이드: 지침 빠짐 ' + w, t); });
+  // 잘하는 사람은 경고 없이 "나은 것"
+  const good = Array.from({ length: 30 }, () => game({ kills: 7, assists: 5, dmgDealt: 22000, core: 2 }));
+  const r = CG.tips(c, good, 6000, names).tips;
+  if (r.some(x => x.level === 'warn') || !r.some(x => x.level === 'good')) fail('가이드: 잘하는 경우', r.map(x => x.title));
+  // 판수가 적으면 비교하지 않음
+  if (CG.tips(c, bad.slice(0, 3), 6000, names).tips[0].level !== 'info') fail('가이드: 5판 미만');
+  if (CG.bandOf(2000) !== 'low' || CG.bandOf(3000) !== 'mid' || CG.bandOf(7000) !== 'high') fail('가이드: 티어 구간');
+  if (CG.benchFor(c, 'low').band !== 'high') fail('가이드: 없는 구간은 가까운 구간으로');
+}
+
 console.log(fails.length ? `실패 ${fails.length}건` : `통과: 변환 ${N}회, 추출 ${Math.floor(N / 3)}회, 분석 ${Math.max(30, N / 50)}회`);
 fails.forEach(f => console.log('-', f.what, '|', f.extra !== undefined ? JSON.stringify(f.extra).slice(0, 200) : '', '|', f.input));
 process.exit(fails.length ? 1 : 0);
