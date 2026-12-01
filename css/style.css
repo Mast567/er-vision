@@ -417,7 +417,7 @@ details.evidence[open] > summary { margin-bottom: 8px; }
 .cg-name { font-size: 20px; font-weight: 900; display: flex; align-items: center; gap: 10px; }
 .cg-arch { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--sf2); border: 1px solid var(--ln); color: var(--tx); }
 .cg-shares { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
-.cg-share { display: grid; grid-template-columns: 72px minmax(0, 1fr) 56px 36px; gap: 10px; align-items: center; font-size: 13px; }
+.cg-share { display: grid; grid-template-columns: 84px minmax(0, 1fr) 56px 92px; gap: 10px; align-items: center; font-size: 13px; }
 .cg-share-bar { height: 8px; border-radius: 4px; background: var(--sf2); overflow: hidden; }
 .cg-share-bar > span { display: block; height: 100%; background: var(--pos); }
 .cg-tips { display: flex; flex-direction: column; gap: 10px; }
@@ -441,3 +441,10 @@ details.evidence[open] > summary { margin-bottom: 8px; }
 .rp-list { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; line-height: 1.6; }
 .rp-list li.bad::marker { color: var(--neg); } .rp-list li.good::marker { color: var(--pos); }
 .rp-ok { color: var(--pos); font-size: 12px; font-weight: 700; }
+.cg-wtabs { flex-wrap: wrap; }
+.cg-wtabs .seg-btn { text-decoration: none; }
+.cg-attr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 14px; margin: 6px 0 4px; }
+.cg-attr > span { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.cg-dots { display: inline-flex; gap: 3px; }
+.cg-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--sf2); border: 1px solid var(--ln); }
+.cg-dots i.on { background: var(--pos); border-color: var(--pos); }

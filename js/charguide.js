@@ -3,14 +3,28 @@
 const CharGuide = (() => {
   let data = null, loading = null;
   const load = () => data ? Promise.resolve(data) : (loading = loading || fetch('data/charguide.json').then(r => { if (!r.ok) throw new Error('가이드 자료를 받지 못했습니다 (' + r.status + ')'); return r.json(); }).then(d => (data = d)));
-  const ARCH = { carry: '딜러', tank: '탱커', support: '서포터', bruiser: '브루저', balanced: '균형' };
-  const ARCH_TEXT = {
-    carry: '팀 딜의 큰 몫을 맡고 덜 맞는 캐릭터입니다.',
-    tank: '팀이 받는 피해를 많이 받아 주는 캐릭터입니다.',
-    support: '킬보다 어시 비중이 크거나 시야를 많이 보는 캐릭터입니다.',
-    bruiser: '딜도 많이 하고 피해도 많이 받는 캐릭터입니다.',
-    balanced: '팀 안에서 딜·피해·시야 몫이 고른 캐릭터입니다.'
-  };
+  // 공식 역할군(게임 데이터 charArcheType)과 사거리 유형의 한국어 이름 (게임 언어 파일의 표기와 같다)
+  const OFFICIAL = { Tanker: '탱커', Warrior: '전사', Assasin: '암살자', Mage: '스킬 딜러', Marksman: '원거리 딜러', Supporter: '지원가' };
+  const RANGE = { Melee: '근거리', Range: '원거리', Both: '근거리·원거리' };
+  // 실험체+무기 항목. 표본이 적은 무기는 캐릭터 전체 항목으로 대신한다
+  function entryFor(code, wpn) {
+    const item = data && data.chars[String(code)];
+    if (!item) return null;
+    const w = item.weapons[String(wpn)];
+    if (w) return { item, e: w, wpn: Number(wpn), fallback: false };
+    const thin = item.thin[String(wpn)];
+    return { item, e: item.all, wpn: Number(wpn), fallback: true, attr: thin ? thin.attr : null, thinN: thin ? thin.n : 0 };
+  }
+  // 성향 수치: 조합끼리 비교해 많음·보통·적음. 스킬 딜 비율은 평타 위주·혼합·스킬 위주
+  function profileLabel(k, v) {
+    if (v == null) return '-';
+    if (k === 'skillShare') return v < 0.5 ? '평타 위주' : v >= 0.8 ? '스킬 위주' : '평타·스킬 혼합';
+    if (k === 'healS' && v < 0.05) return '거의 없음';
+    const st = data && data.profileStats && data.profileStats[k];
+    if (!st || !st.sd) return '';
+    const z = (v - st.mean) / st.sd;
+    return z >= 0.5 ? '많음' : z <= -0.5 ? '적음' : '보통';
+  }
   const DRIVER = {
     'dpm:toKA': { name: '분당 딜 → 킬+어시', text: '분당 딜이 킬+어시로 이어지는 정도' },
     'trade:toRank': { name: '딜 교환비 → 등수', text: '딜 교환비(준 피해 ÷ 받은 피해)가 등수와 같이 가는 정도' },
@@ -154,6 +168,6 @@ const CharGuide = (() => {
   }
   const pct = x => (x * 100).toFixed(0) + '%';
   const fmtR = r => r == null ? '-' : (r > 0 ? '+' : '') + r.toFixed(2);
-  return { load, ARCH, ARCH_TEXT, DRIVER, DIM, bandOf, benchFor, mine, tips, report, fmtR, get data() { return data; } };
+  return { load, OFFICIAL, RANGE, entryFor, profileLabel, DRIVER, DIM, bandOf, benchFor, mine, tips, report, fmtR, get data() { return data; } };
 })();
 if (typeof module !== 'undefined') module.exports = CharGuide;
