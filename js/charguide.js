@@ -2,7 +2,7 @@
    기준 자료는 이번 시즌 랭크 표본에서 잰 값이다. 만든 방법은 "ER 지표 관계도" 보고서와 같다. */
 const CharGuide = (() => {
   let data = null, loading = null;
-  const load = () => data ? Promise.resolve(data) : (loading = loading || fetch('data/charguide.json').then(r => { if (!r.ok) throw new Error('가이드 자료를 받지 못했습니다 (' + r.status + ')'); return r.json(); }).then(d => (data = d)));
+  const load = () => data ? Promise.resolve(data) : (loading = loading || fetch('data/charguide.json?v=' + ERV.VERSION).then(r => { if (!r.ok) throw new Error('가이드 자료를 받지 못했습니다 (' + r.status + ')'); return r.json(); }).then(d => (data = d)));
   // 공식 역할군(게임 데이터 charArcheType)과 사거리 유형의 한국어 이름 (게임 언어 파일의 표기와 같다)
   const OFFICIAL = { Tanker: '탱커', Warrior: '전사', Assasin: '암살자', Mage: '스킬 딜러', Marksman: '원거리 딜러', Supporter: '지원가' };
   const RANGE = { Melee: '근거리', Range: '원거리', Both: '근거리·원거리' };
