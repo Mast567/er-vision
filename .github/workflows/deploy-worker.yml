@@ -1,5 +1,5 @@
 # worker/ 가 바뀌어 main에 올라오면 Cloudflare에 자동 배포한다. 자동 시험(test.yml)이 통과해야 DB 구조 적용·배포로 넘어간다.
-# 필요한 GitHub 비밀값: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, ER_API_KEY, SITE_TOKEN, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET
+# 필요한 GitHub 비밀값: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, ER_API_KEY, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET
 # 있으면 쓰는 비밀값: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET (없으면 구글 로그인 버튼이 숨는다)
 name: Deploy worker
 
@@ -44,11 +44,10 @@ jobs:
       - name: 비밀값 확인
         env:
           ER_API_KEY: ${{ secrets.ER_API_KEY }}
-          SITE_TOKEN: ${{ secrets.SITE_TOKEN }}
           DISCORD_CLIENT_ID: ${{ secrets.DISCORD_CLIENT_ID }}
           DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
         run: |
-          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID ER_API_KEY SITE_TOKEN DISCORD_CLIENT_ID DISCORD_CLIENT_SECRET; do
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID ER_API_KEY DISCORD_CLIENT_ID DISCORD_CLIENT_SECRET; do
             if [ -z "${!v}" ]; then echo "::error::GitHub 비밀값 $v 가 없습니다 (Settings → Secrets and variables → Actions)"; exit 1; fi
           done
 
@@ -76,14 +75,12 @@ jobs:
       - name: 비밀값 등록
         env:
           ER_API_KEY: ${{ secrets.ER_API_KEY }}
-          SITE_TOKEN: ${{ secrets.SITE_TOKEN }}
           DISCORD_CLIENT_ID: ${{ secrets.DISCORD_CLIENT_ID }}
           DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
         run: |
           printf '%s' "$ER_API_KEY" | npx wrangler secret put ER_API_KEY
-          printf '%s' "$SITE_TOKEN" | npx wrangler secret put SITE_TOKEN
           printf '%s' "$DISCORD_CLIENT_ID" | npx wrangler secret put DISCORD_CLIENT_ID
           printf '%s' "$DISCORD_CLIENT_SECRET" | npx wrangler secret put DISCORD_CLIENT_SECRET
           if [ -n "$GOOGLE_CLIENT_ID" ] && [ -n "$GOOGLE_CLIENT_SECRET" ]; then

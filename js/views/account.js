@@ -58,18 +58,6 @@
     return H.card('화면', [el('div', { class: 'row' }, [pick('dark'), pick('light')]), el('p', { class: 'mu small' }, '이 브라우저에만 저장됩니다.')]);
   }
 
-  function legacyCard() {
-    if (!(S.boot.me || {}).legacyAvailable) return null;
-    const tok = el('input', { type: 'password', placeholder: '예전 비밀 코드', value: API.store.oldToken });
-    const go = el('button', { class: 'btn primary' }, '내 계정으로 가져오기');
-    go.onclick = async () => {
-      go.disabled = true;
-      try { const r = await API.post('claimLegacy', { legacyToken: tok.value.trim() }); API.store.oldToken = ''; toast(`가져왔습니다: 경기 ${r.games}판`); await loadBoot(); route(); }
-      catch (e) { handleErr(e); go.disabled = false; }
-    };
-    return H.card('기존 데이터 가져오기', [el('p', { class: 'mu small' }, '로그인 기능이 생기기 전(v0.2)에 이 서버에 쌓은 데이터를 내 계정으로 복사합니다. 예전 비밀 코드가 필요하고, 한 계정만 한 번 가져갈 수 있습니다.'), el('div', { class: 'row' }, [tok, go])]);
-  }
-
   // 백업: 화면이 받은 데이터를 그대로 파일로 내려받고, 불러올 때는 종류별로 나눠 서버에 보낸다
   async function restoreBackup(data, log) {
     if (!data || !Array.isArray(data.games)) throw new Error('백업 파일 형식이 아닙니다.');
@@ -150,7 +138,7 @@
     if (S.linked) { toast(`${LOGIN_LABEL[S.linked] || S.linked} 계정을 연결했습니다.`); S.linked = ''; }
     if (S.loginError) { toast('연결하지 못했습니다: ' + S.loginError, true); S.loginError = ''; }
     v.appendChild(el('div', { class: 'page-head' }, [el('h1', {}, '내 계정')]));
-    v.appendChild(el('div', { class: 'stack narrow' }, [accountCard(), nicknameCard(), loginsCard(), themeCard(), tiersCard(), legacyCard(), backupCard(), privacyCard()]));
+    v.appendChild(el('div', { class: 'stack narrow' }, [accountCard(), nicknameCard(), loginsCard(), themeCard(), tiersCard(), backupCard(), privacyCard()]));
   }
 
   ERV.registerView({ id: 'account', label: '내 계정', order: 90, render });

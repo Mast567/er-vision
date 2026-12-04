@@ -10,6 +10,7 @@ const { chromium } = require('playwright');
   await pg.goto(S + '#/home'); await pg.waitForSelector('.goal', { timeout: 30000 }); await pg.waitForTimeout(2500); await shot('home');
   await pg.goto(S + '#/strategy'); await shot('strategy');
   await pg.goto(S + '#/records'); await pg.waitForTimeout(600); await pg.locator('.rec-row').nth(1).click(); await shot('records', false);
+  await pg.goto(S + '#/account'); await shot('account');
   // 거르기 → 새로고침해도 유지되는지
   await pg.goto(S + '#/records'); await pg.waitForTimeout(600);
   await pg.getByRole('button', { name: 'RP 잃은 판' }).click(); await pg.waitForTimeout(300);

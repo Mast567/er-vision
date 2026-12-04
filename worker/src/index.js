@@ -6,7 +6,7 @@ import { CORS, sendRaw, okObj, fail, toInt } from './util.js';
 import { DATA_V } from './er-api.js';
 import { makeCtx, withLock, settings, seasonStats, lookupUid, refreshMeta } from './store.js';
 import { ownerUid, ownerRefresh, pendingOwner, workJob, deepLookup, jobStatus, quickLookup, historyLookup, ownerHistory } from './collect.js';
-import { quota, claimLegacy, deleteAccount, importData, bootstrap, saveTiers } from './user.js';
+import { quota, deleteAccount, importData, bootstrap, saveTiers } from './user.js';
 import { guestLookup, guestHistory } from './guest.js';
 import './features/companions.js';
 import './features/notes.js';
@@ -56,7 +56,6 @@ async function handle(request, env) {
       await ctx.db.prepare("UPDATE users SET nickname = ?, uid = ?, list_next = '', last_fetch_ms = 0 WHERE id = ?").bind(nick, uid, u.id).run();
       return okObj({ nickname: nick });
     }
-    case 'claimLegacy': return okObj(await claimLegacy(ctx, u, p.legacyToken));
     case 'linkStart': return okObj(await linkStart(ctx.db, u, String(p.provider || '')));
     case 'unlinkLogin': return okObj(await unlinkLogin(ctx.db, u, String(p.provider || '')));
     case 'logout': await ctx.db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(u.tokenHash).run(); return okObj({ loggedOut: true });

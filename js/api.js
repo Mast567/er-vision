@@ -1,6 +1,6 @@
 /* 데이터 창구(Cloudflare Worker) 호출. 서버 주소와 로그인 세션은 이 브라우저에만 저장된다. */
 const API = (() => {
-  const KEY_URL = 'ervision.apiUrl', KEY_OVERRIDE = 'ervision.apiOverride', KEY_SESSION = 'ervision.session', KEY_OLD_TOKEN = 'ervision.token';
+  const KEY_URL = 'ervision.apiUrl', KEY_OVERRIDE = 'ervision.apiOverride', KEY_SESSION = 'ervision.session';
   const ls = {
     get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
     set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
@@ -14,9 +14,6 @@ const API = (() => {
     set override(v) { ls.set(KEY_OVERRIDE, v); },
     get session() { return ls.get(KEY_SESSION); },
     set session(v) { ls.set(KEY_SESSION, v); },
-    // v0.2까지 쓰던 비밀 코드. 기존 데이터를 내 계정으로 가져올 때만 쓴다.
-    get oldToken() { return ls.get(KEY_OLD_TOKEN); },
-    set oldToken(v) { ls.set(KEY_OLD_TOKEN, v); }
   };
   class NeedLogin extends Error { constructor(m) { super(m || '로그인이 필요합니다.'); this.needLogin = true; } }
 

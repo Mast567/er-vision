@@ -21,25 +21,6 @@ export function quota(ctx, u, kind) {
   };
 }
 
-// v0.2까지 한 사람용으로 쌓은 데이터를 예전 비밀 코드(SITE_TOKEN)를 아는 계정 하나에 복사한다. 그 계정은 관리자가 된다.
-// 원본 테이블은 지우지 않는다(되돌리기용).
-export async function claimLegacy(ctx, u, token) {
-  if (!ctx.env.SITE_TOKEN || String(token || '') !== ctx.env.SITE_TOKEN) throw new Error('예전 비밀 코드가 틀렸습니다.');
-  const s = await settings(ctx);
-  if (s.legacyClaimedBy && s.legacyClaimedBy !== String(u.id)) throw new Error('기존 데이터는 이미 다른 계정으로 옮겨졌습니다.');
-  const db = ctx.db, id = u.id;
-  await db.batch([
-    db.prepare('INSERT OR IGNORE INTO u_games (user_id, game_id, start_dtm, season_id, mode, json, detail_done) SELECT ?, game_id, start_dtm, season_id, mode, json, detail_done FROM games').bind(id),
-    db.prepare('INSERT OR IGNORE INTO u_notes (user_id, game_id, json, updated_at) SELECT ?, game_id, json, updated_at FROM notes').bind(id),
-    db.prepare('INSERT INTO u_reports (user_id, date, scope, body, next) SELECT ?, date, scope, body, next FROM reports WHERE NOT EXISTS (SELECT 1 FROM u_reports WHERE user_id = ?)').bind(id, id),
-    db.prepare('INSERT OR IGNORE INTO u_teammates (user_id, game_id, json) SELECT ?, game_id, json FROM teammates').bind(id),
-    db.prepare("UPDATE users SET nickname = ?, uid = ?, last_fetch_ms = ?, list_next = '', is_admin = 1 WHERE id = ?").bind(s.nickname || u.nickname || '', s.uid || u.uid || '', toInt(s.lastFetchMs, 0), id),
-    settingStmt(ctx, 'legacyClaimedBy', String(id))
-  ]);
-  const c = await db.prepare('SELECT (SELECT COUNT(*) FROM u_games WHERE user_id = ?) AS games, (SELECT COUNT(*) FROM u_notes WHERE user_id = ?) AS notes').bind(id, id).first();
-  return { games: c.games, notes: c.notes };
-}
-
 export async function deleteAccount(ctx, u) {
   const db = ctx.db;
   await db.batch(['u_games', 'u_notes', 'u_reports', 'u_teammates', 'sessions', 'identities'].map(t => db.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(u.id))
@@ -100,7 +81,7 @@ export async function bootstrap(ctx, u) {
     try { const add = await h(ctx); for (const [k, v] of Object.entries(add)) extra += ',' + JSON.stringify(k) + ':' + v; } catch (e) { console.log('ext', e); }
   }
   const owner = { nickname: u.nickname, uid: u.uid, lastFetch: kst(u.last_fetch_ms) };
-  const me = { name: u.discord_name || '', admin: !!u.is_admin, legacyAvailable: !s.legacyClaimedBy && !!ctx.env.SITE_TOKEN, limits: LIMITS, logins, loginsReady: loginsReady(ctx.env) };
+  const me = { name: u.discord_name || '', admin: !!u.is_admin, limits: LIMITS, logins, loginsReady: loginsReady(ctx.env) };
   // 한글 이름표(GitHub Actions가 넣음). 약관상 공개 저장소가 아니라 로그인한 사용자에게만 준다.
   const names = s.names && s.names.startsWith('{') ? s.names : 'null';
   const tiers = s.tiers && s.tiers.startsWith('{') ? s.tiers : 'null';

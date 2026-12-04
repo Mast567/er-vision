@@ -76,7 +76,7 @@ class Run:
             assert old in src, '심을 위치를 못 찾음: ' + old
             open(p, 'w').write(src.replace(old, new, 1))
         with open(os.path.join(self.tmp, '.dev.vars'), 'w') as f:
-            f.write(f'ER_API_KEY=dummy\nAPI_BASE={self.M}\nSLEEP_MS=0\nSITE_TOKEN=test\nDISCORD_CLIENT_ID=test\nDISCORD_CLIENT_SECRET=test\n'
+            f.write(f'ER_API_KEY=dummy\nAPI_BASE={self.M}\nSLEEP_MS=0\nDISCORD_CLIENT_ID=test\nDISCORD_CLIENT_SECRET=test\n'
                     'DISCORD_AUTHORIZE_URL=http://127.0.0.1:8791/oauth2/authorize\nDISCORD_API=http://127.0.0.1:8791/api\nSITE_ORIGINS=http://127.0.0.1:8765\n'
                     'GOOGLE_CLIENT_ID=gid\nGOOGLE_CLIENT_SECRET=gtest\nGOOGLE_AUTHORIZE_URL=http://127.0.0.1:8791/google/auth\nGOOGLE_TOKEN_URL=http://127.0.0.1:8791/google/token\n')
         state = os.path.join(self.tmp, 'state')
