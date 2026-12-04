@@ -1,3 +1,10 @@
 .DS_Store
 *.log
 __pycache__/
+
+# 분석용 원자료·중간 결과 (다른 선수 기록, 게임 텍스트, 큰 파일): 저장소에 올리지 않는다
+research/data/
+research/rel/
+research/official/
+research/names/
+research/web/
