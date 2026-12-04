@@ -1,4 +1,4 @@
-# worker/ 가 바뀌어 main에 올라오면 Cloudflare에 자동 배포한다.
+# worker/ 가 바뀌어 main에 올라오면 Cloudflare에 자동 배포한다. 자동 시험(test.yml)이 통과해야 DB 구조 적용·배포로 넘어간다.
 # 필요한 GitHub 비밀값: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, ER_API_KEY, SITE_TOKEN, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET
 # 있으면 쓰는 비밀값: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET (없으면 구글 로그인 버튼이 숨는다)
 name: Deploy worker
@@ -17,7 +17,11 @@ permissions:
   contents: read
 
 jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
   deploy:
+    needs: test
     runs-on: ubuntu-latest
     defaults:
       run:

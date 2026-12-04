@@ -1,0 +1,47 @@
+# 자동 시험. 어느 브랜치든 올라오면 돌고, 서버 배포(deploy-worker.yml)는 이 시험이 통과해야 진행된다.
+# 실제 게임 API·디스코드는 쓰지 않는다(가짜 서버). 비밀값이 필요 없다.
+name: Test
+
+on:
+  push:
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+
+      - name: 서버 의존성 설치
+        working-directory: worker
+        run: npm ci
+
+      - name: 경기 변환·분석·가이드 무작위 시험
+        run: node tests/fuzz_unit.mjs
+
+      - name: 기존 경기 덮어쓰기 시험
+        run: node tests/fuzz_patch.mjs
+
+      - name: 서버 전체 시험 (가짜 게임 API + 가짜 디스코드 + 임시 DB)
+        run: |
+          python3 tools/mock_discord.py > /dev/null 2>&1 &
+          for i in $(seq 1 20); do curl -s -o /dev/null http://127.0.0.1:8791/ && break; sleep 0.5; done
+          python3 tests/fuzz_server.py 1 2
+
+      - name: 실패하면 서버 로그 보기
+        if: failure()
+        run: for f in /tmp/erv-fuzz-*/wrangler.log; do echo "== $f"; tail -80 "$f"; done
