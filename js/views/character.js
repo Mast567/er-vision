@@ -135,7 +135,8 @@
     const ws = Object.entries(item.weapons).map(([w, e]) => [Number(w), e.n]).concat(Object.entries(item.thin).map(([w, t]) => [Number(w), t.n])).sort((a, b) => b[1] - a[1]);
     // 내가 쓴 무기인데 표본에 거의 없는 무기도 탭으로 (선택하면 이유를 알려 준다)
     [...new Set(L0.map(g => Number(g.weapon)).filter(w => !isNaN(w)))].filter(w => !ws.some(x => x[0] === w)).forEach(w => ws.push([w, 0]));
-    return el('div', { class: 'seg cg-wtabs', role: 'tablist', 'aria-label': '무기' }, ws.map(([w, n]) => el('a', { href: `#/character/${code}-${w}`, role: 'tab', 'aria-selected': String(w === wpn), class: 'seg-btn' + (w === wpn ? ' on' : '') },
+    // 무기 탭은 주소를 바꾸는 링크라서 화면 낭독기에는 '탭'이 아니라 '탐색 링크 + 지금 보는 것(aria-current)'으로 알린다
+    return el('nav', { class: 'seg cg-wtabs', 'aria-label': '무기' }, ws.map(([w, n]) => el('a', { href: `#/character/${code}-${w}`, 'aria-current': w === wpn ? 'page' : null, class: 'seg-btn' + (w === wpn ? ' on' : '') },
       `${Analysis.nameOf('weapons', w) || '무기 ' + w} · ${n ? '표본 ' + UI.fmtI(n) : '표본 부족'}` + (mine(w) ? ` · 내 ${mine(w)}판` : ''))));
   }
 
