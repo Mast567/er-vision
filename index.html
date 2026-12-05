@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- CSP: 이 사이트 파일과 아래 적은 곳만 불러온다. 남의 스크립트가 끼어들어도 실행되지 않게 하는 안전장치.
+     connect-src 의 127.0.0.1·localhost 는 개발용 가짜 서버(#api=), workers.dev 는 서버 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://*.workers.dev http://127.0.0.1:* http://localhost:*; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>ER Vision</title>
 <meta name="description" content="이터널 리턴 랭크 점수(RP)를 올리기 위한 개인 기록 분석 도구.">
 <link rel="preconnect" href="https://fonts.googleapis.com">

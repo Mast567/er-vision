@@ -2,7 +2,7 @@ const { chromium } = require('playwright');
 (async () => {
   const { W, TOK, OUT } = process.env; const b = await chromium.launch(); const errs = [];
   const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
-  await ctx.addInitScript(([w, t]) => { localStorage.setItem('ervision.apiOverride', w); localStorage.setItem('ervision.session', t); }, [W, TOK]);
+  await ctx.addInitScript(([w, t]) => { localStorage.setItem('ervision.apiOverride', w); localStorage.setItem('ervision.session', t); window.__csp = []; document.addEventListener('securitypolicyviolation', e => window.__csp.push('CSP 위반: ' + e.violatedDirective + ' ' + e.blockedURI)); }, [W, TOK]);
   const pg = await ctx.newPage(); const S = 'http://127.0.0.1:8765/';
   pg.on('pageerror', e => errs.push(String(e))); pg.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
   const shot = async (n, full = true) => { await pg.waitForTimeout(800); await pg.screenshot({ path: `${OUT}/${n}.png`, fullPage: full }); };
@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
   await pg.goto(S + '#/records'); await pg.waitForTimeout(600);
   await pg.getByRole('button', { name: 'RP 잃은 판' }).click(); await pg.waitForTimeout(300);
   await pg.locator('.rec-row').first().click(); await pg.waitForTimeout(300);
-  const before = pg.url(); await pg.reload(); await pg.waitForSelector('.rec-row', { timeout: 30000 }); await pg.waitForTimeout(800);
+  errs.push(...await pg.evaluate(() => window.__csp || [])); const before = pg.url(); await pg.reload(); await pg.waitForSelector('.rec-row', { timeout: 30000 }); await pg.waitForTimeout(800);
   console.log('거르기 후 주소', before.replace(/^.*#/, '#'), '· 새로고침 후 켜진 거르기:', await pg.locator('.chip-btn.on').innerText(), '· 펼친 판 수:', await pg.locator('.rec-row.open').count());
   await shot('records-reload', false);
   // 조건에 맞는 판이 없을 때
@@ -33,5 +33,5 @@ const { chromium } = require('playwright');
   // 서버 응답 없음
   await pg.route(u => u.href.includes('action=bootstrap'), r => r.fulfill({ status: 503, body: 'down' }));
   await pg.goto(S + '#/home'); await pg.reload(); await pg.waitForTimeout(1500); await shot('boot-error', false);
-  console.log('오류', JSON.stringify(errs)); await b.close();
+  errs.push(...await pg.evaluate(() => window.__csp || []).catch(() => [])); console.log('오류', JSON.stringify(errs)); await b.close();
 })().catch(e => { console.error(e); process.exit(1); });
