@@ -59,7 +59,7 @@
   function diagCard(r, i, kind) {
     const loss = kind === 'loss';
     const icon = r.charCode != null ? H.charIcon(r.charCode, 28) : null;
-    const conf = el('span', { class: 'conf' + (r.sure ? ' hi' : '') }, (r.sure ? '확실' : '참고') + ` · ${r.n}판`);
+    const conf = el('span', { class: 'conf' + (r.sure ? ' hi' : ''), title: r.sure ? '여러 묶음을 한꺼번에 비교한 것까지 감안해도 차이가 남습니다' : '운으로 생긴 차이일 수 있습니다. 판이 더 쌓이면 다시 보세요' }, (r.sure ? '확실' : '참고') + ` · ${r.n}판`);
     const body = el('div', { class: 'dx-body' }, [
       el('div', { class: 'dx-title' }, [icon, el('b', {}, r.label), conf]),
       el('p', { class: 'dx-text' }, [`전체의 ${Math.round(r.share * 100)}%. 판당 `, el('b', { class: loss ? 'neg' : 'pos' }, sgn(r.groupAvg, 1)), ', 나머지 판은 ', el('b', {}, sgn(r.restAvg, 1)), '.']),

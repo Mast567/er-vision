@@ -119,6 +119,21 @@ for (let i = 0; i < Math.max(30, N / 50); i++) {
 // ---- 진단(insight.js): 일부러 심은 약점(새벽 판 −40)을 1순위로 찾고, 계산이 맞아떨어지는지
 vm.runInContext(fs.readFileSync(new URL('../js/insight.js', import.meta.url), 'utf8') + ';this.Insight = Insight;', ctx);
 const I = ctx.Insight;
+// 다중 비교: 아무 약점도 심지 않은 무작위 기록에서는 '확실'이 거의 나오지 않아야 한다 (전체 10% 문턱 → 40번 중 많아야 몇 번)
+{
+  let falseSure = 0;
+  for (let rep = 0; rep < 40; rep++) {
+    const G = [];
+    for (let i = 0; i < 300; i++) {
+      const rank = int(1, 8), rp = I.BENCH.tiers.diamond.rankNet[rank - 1] + int(-20, 20);
+      G.push({ gameId: i, day: `2026-11-${String(1 + (i % 25)).padStart(2, '0')}`, hour: int(0, 23), gameRank: rank, rpChange: rp, rpGain: rp + 49, entryCost: -49, kills: int(0, 8), assists: int(0, 8), teamElim: int(0, 5),
+        startAreaName: pick(['항구', '학교', '숲', '공장', '성당', '호텔']), charName: pick(['아야', '재키', '나딘', '현우']), characterNum: 1, early: rnd() < 0.1, top3: rank <= 3, win: rank === 1 });
+    }
+    const d = I.diagnose(G);
+    if (d.losses.concat(d.strengths).some(r => r.sure)) falseSure++;
+  }
+  if (falseSure > 8) fail('진단: 약점이 없는 기록에서 확실이 너무 자주 나옴 (다중 비교)', falseSure);
+}
 for (let rep = 0; rep < 20; rep++) {
   try {
     const G = [];

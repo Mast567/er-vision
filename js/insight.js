@@ -146,22 +146,29 @@ const Insight = (() => {
     add('lobby', 'lobbyHard', '로비가 우리 팀보다 200 이상 셀 때', g => g.teamAvgRp != null && g.lobbyAvgRp != null && g.teamAvgRp - g.lobbyAvgRp <= -200, { unavoidable: true, action: '킬보다 생존 우선, 4등 안을 목표로' });
     return out;
   }
+  // 정규분포에서 위쪽 꼬리 확률이 p인 값 (Abramowitz-Stegun 26.2.23, 오차 0.0005 이내)
+  const zUpper = p => { const t = Math.sqrt(-2 * Math.log(p)); return t - (2.515517 + 0.802853 * t + 0.010328 * t * t) / (1 + 1.432788 * t + 0.189269 * t * t + 0.001308 * t * t * t); };
+  // 묶음 수십 개를 한꺼번에 비교하면 운으로 나빠 보이는 묶음이 섞인다(다중 비교).
+  // 그래서 보여 주는 문턱은 t ≥ 1.5, '확실'은 비교한 묶음 수로 나눈 엄격한 문턱(본페로니, 전체 10%)을 넘을 때만 붙인다.
+  const SHOW_T = 1.5, FAMILY_ALPHA = 0.1;
   function diagnose(G, opts = {}) {
     const minN = opts.minN || 10;
     const all = G.map(g => g.rpChange), n = all.length;
     if (n < 40) return { losses: [], strengths: [], n, tooFew: true };
-    const res = [];
+    const tested = [];
     candidates(G).forEach(c => {
       const A = [], B = [];
       G.forEach(g => (c.filter(g) ? A : B).push(g.rpChange));
       if (A.length < minN || B.length < minN) return;
       const ma = mean(A), mb = mean(B), diff = mb - ma;
       const se = Math.sqrt(variance(A) / A.length + variance(B) / B.length);
-      const t = se ? Math.abs(diff) / se : 0;
-      if (t < 1) return;
+      tested.push({ c, A, ma, mb, diff, t: se ? Math.abs(diff) / se : 0 });
+    });
+    const sureT = zUpper(FAMILY_ALPHA / 2 / Math.max(1, tested.length));
+    const res = tested.filter(x => x.t >= SHOW_T).map(({ c, A, ma, mb, diff, t }) => {
       const share = A.length / n;
-      res.push(Object.assign({}, c, { n: A.length, share, groupAvg: ma, restAvg: mb, diff, impact: share * Math.abs(diff), sure: t >= 2 && A.length >= 30, t,
-        games: G.filter(c.filter) }));
+      return Object.assign({}, c, { n: A.length, share, groupAvg: ma, restAvg: mb, diff, impact: share * Math.abs(diff), sure: t >= sureT && A.length >= 30, t,
+        games: G.filter(c.filter) });
     });
     // 겹치는 묶음은 효과가 큰 쪽 하나만 (예: "하루 6판째 이후"와 "8판째 이후", "재키"와 "재키로 주택가 시작")
     const pick = (list) => {
@@ -182,7 +189,7 @@ const Insight = (() => {
       else if (r.type === 'charArea') r.action = `${r.char}일 때는 ${r.area} 말고 다른 곳에서 시작`;
     });
     strengths.forEach(r => { r.action = r.type === 'char' ? `${r.char}를 주력으로 유지` : r.type === 'area' ? `${r.area} 시작을 우선` : r.type === 'session' ? '길게 해도 흔들리지 않음. 판수를 억지로 줄일 필요 없음' : '계속 유지'; });
-    return { losses, strengths, n };
+    return { losses, strengths, n, tested: tested.length, sureT };
   }
   const sign = (x, d = 0) => x == null ? '-' : (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(d);
 
