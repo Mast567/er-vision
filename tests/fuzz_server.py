@@ -180,6 +180,11 @@ class Run:
             mine = lambda n, t: [g for g in t[n] if g['matchingMode'] in (2, 3, 6)]
             ranked = lambda n, t: [g for g in t[n] if g['matchingMode'] == 3]
 
+            # CORS: 우리 사이트(SITE_ORIGINS)만 응답을 읽을 수 있다
+            _, h_ok, _ = http(self.W + '?action=ping', {'Origin': 'http://127.0.0.1:8765'})
+            _, h_bad, _ = http(self.W + '?action=ping', {'Origin': 'https://evil.example'})
+            self.check(h_ok.get('Access-Control-Allow-Origin') == 'http://127.0.0.1:8765', f'CORS: 우리 사이트에 허용 헤더가 없음 {h_ok}')
+            self.check('Access-Control-Allow-Origin' not in h_bad, f'CORS: 남의 사이트에 허용 헤더가 붙음 {h_bad}')
             alice = self.login('alice')
             r = self.api(alice, 'setOwner', nickname=nick_a)
             self.check(r['ok'], f'setOwner 실패: {r}')

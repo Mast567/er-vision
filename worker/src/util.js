@@ -1,4 +1,5 @@
-export const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '86400' };
+// 허용 주소(Access-Control-Allow-Origin)는 index.js 가 요청한 사이트가 SITE_ORIGINS 에 있을 때만 붙인다
+export const CORS = { 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '86400' };
 export const sendRaw = body => new Response(body, { headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8' } });
 export const okRaw = raw => sendRaw('{"ok":true,"data":' + raw + '}');
 export const okObj = obj => okRaw(JSON.stringify(obj));

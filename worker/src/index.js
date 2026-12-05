@@ -1,7 +1,7 @@
 // ER Vision 서버 (Cloudflare Workers + D1). 요청: ?action=이름 (+ Authorization: Bearer 세션), 응답: { ok, data | error }
 // 기능별 코드는 src/features/*.js 에서 ext 고리에 등록한다.
 import { ext } from './ext.js';
-import { startLogin, finishLogin, sessionUser, loginsReady, linkStart, unlinkLogin } from './auth.js';
+import { startLogin, finishLogin, sessionUser, loginsReady, allowedOrigins, linkStart, unlinkLogin } from './auth.js';
 import { CORS, sendRaw, okObj, fail, toInt } from './util.js';
 import { DATA_V } from './er-api.js';
 import { makeCtx, withLock, settings, seasonStats, lookupUid, refreshMeta } from './store.js';
@@ -16,6 +16,17 @@ const OWNER_REFRESH_MS = 6 * 3600 * 1000;
 const META_REFRESH_MS = 24 * 3600 * 1000;
 const MAX_SEASONS = 8;
 const ACTIVE_MS = 60 * 86400 * 1000;   // 60일 안에 들어온 사람만 자동 수집 (게임 API는 90일까지만 보관)
+
+// 브라우저가 다른 사이트에서 이 서버를 부를 때는 우리 사이트(SITE_ORIGINS)만 응답을 읽을 수 있게 한다.
+// Origin 이 없는 요청(주소창, 서버끼리)은 그대로 둔다.
+function withOrigin(request, env, res) {
+  const origin = request.headers.get('Origin');
+  if (!origin || !allowedOrigins(env).includes(origin)) return res;
+  const out = new Response(res.body, res);
+  out.headers.set('Access-Control-Allow-Origin', origin);
+  out.headers.append('Vary', 'Origin');
+  return out;
+}
 
 async function handle(request, env) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
@@ -95,8 +106,10 @@ async function tick(env) {
 
 export default {
   async fetch(request, env) {
-    try { return await handle(request, env); }
-    catch (e) { return fail(String(e && e.message || e)); }
+    let res;
+    try { res = await handle(request, env); }
+    catch (e) { res = fail(String(e && e.message || e)); }
+    return withOrigin(request, env, res);
   },
   async scheduled(event, env, ctx) { ctx.waitUntil(tick(env)); }
 };

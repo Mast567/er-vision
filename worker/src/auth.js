@@ -63,7 +63,7 @@ export const PROVIDERS = {
 };
 export const loginsReady = env => Object.fromEntries(Object.entries(PROVIDERS).map(([k, p]) => [k, p.ready(env)]));
 
-const allowedOrigins = env => String(env.SITE_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+export const allowedOrigins = env => String(env.SITE_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
 function okReturn(env, ret) {
   try { return allowedOrigins(env).includes(new URL(ret).origin); } catch { return false; }
 }
