@@ -68,7 +68,7 @@ worker/src/er-api.js     게임 API 호출, 경기 정규화
 worker/src/ext.js        확장 고리, worker/src/features/*.js 기능별 서버 파일
 worker/migrations/*.sql  D1 테이블 구조
 tools/version.py         버전 맞추기 (아래)
-tools/build_names.py     이름표 SQL 만들기 (배포·주간 작업에서 씀)
+tools/build_names.py     이름표 SQL 만들기 (update-names.yml 주간 작업에서 씀)
 tools/mock_*.py          개발용 가짜 게임 API·디스코드·구글 로그인
 tests/                   자동 시험 (아래)
 research/                기준값·실험체 가이드 분석 코드 (원자료는 올리지 않음)

@@ -6,7 +6,7 @@ name: Deploy worker
 on:
   push:
     branches: [main]
-    paths: ['worker/**', 'tools/build_names.py', '.github/workflows/deploy-worker.yml']
+    paths: ['worker/**', '.github/workflows/deploy-worker.yml']
   workflow_dispatch:
 
 concurrency:
@@ -62,11 +62,7 @@ jobs:
       - name: DB 구조 적용
         run: npx wrangler d1 migrations apply er-vision --remote
 
-      - name: 이름표 넣기 (실패해도 배포는 계속)
-        continue-on-error: true
-        env:
-          ER_API_KEY: ${{ secrets.ER_API_KEY }}
-        run: python3 ../tools/build_names.py names.sql && npx wrangler d1 execute er-vision --remote --file names.sql
+      # 이름표(게임 텍스트)는 update-names.yml 이 매주 따로 넣는다. 처음 설치했으면 Actions → Update names → Run workflow 를 한 번 돌린다.
 
       - name: 배포
         # 처음 만드는 Worker는 Cloudflare 쪽 반영이 늦어 후속 설정이 실패할 때가 있어 한 번 더 시도한다
