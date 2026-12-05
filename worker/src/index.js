@@ -11,7 +11,7 @@ import { guestLookup, guestHistory } from './guest.js';
 import './features/companions.js';
 import './features/notes.js';
 
-const VERSION = 'v0.7.5';
+const VERSION = 'v0.7.6';
 const OWNER_REFRESH_MS = 6 * 3600 * 1000;
 const META_REFRESH_MS = 24 * 3600 * 1000;
 const MAX_SEASONS = 8;
