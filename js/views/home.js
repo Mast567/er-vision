@@ -48,6 +48,16 @@
   }
 
   const sgn = Insight.sign;
+  // 마지막 수집 시각(서버가 한국 시간 "YYYY-MM-DD HH:MM"으로 준다)을 "12분 전"처럼. 기록이 최신인지 홈에서 바로 보이게
+  function lastFetchNote() {
+    const t = S.boot && S.boot.owner && S.boot.owner.lastFetch;
+    const ms = t ? Date.parse(String(t).replace(' ', 'T') + (String(t).length <= 16 ? ':00+09:00' : '+09:00')) : NaN;
+    if (!Number.isFinite(ms)) return null;
+    const min = Math.max(0, Math.round((Date.now() - ms) / 60000));
+    const ago = min < 1 ? '방금' : min < 60 ? `${min}분 전` : min < 1440 ? `${Math.round(min / 60)}시간 전` : `${Math.round(min / 1440)}일 전`;
+    return el('span', { class: 'mu small', title: `마지막 수집 ${t} (한국 시간). 6시간마다 자동으로 모읍니다.` }, `마지막 수집 ${ago}`);
+  }
+
   // ---- 목표: 지금 티어와 다음 티어까지 남은 RP, 지금 페이스로 몇 판
   function goalCard(R, tier) {
     const recent = R.slice(-50), pace = Analysis.mean(recent.map(g => g.rpChange)) || 0;
@@ -137,7 +147,7 @@
 
   function render(v) {
     const G = filtered(S.games);
-    v.appendChild(el('div', { class: 'page-head' }, [el('h1', {}, '홈'), el('span', { class: 'mu' }, `${S.mode === 'all' ? '전체 모드' : Analysis.MODE_NAME[S.mode]} · ${S.season === 'all' ? '전체 기간' : seasonName(S.season)}`), el('a', { href: '#/records', class: 'small' }, '경기 기록 보기')]));
+    v.appendChild(el('div', { class: 'page-head' }, [el('h1', {}, '홈'), el('span', { class: 'mu' }, `${S.mode === 'all' ? '전체 모드' : Analysis.MODE_NAME[S.mode]} · ${S.season === 'all' ? '전체 기간' : seasonName(S.season)}`), lastFetchNote(), el('a', { href: '#/records', class: 'small' }, '경기 기록 보기')].filter(Boolean)));
     if (!S.boot.owner.nickname) { v.appendChild(H.card(null, [H.empty('내 계정에서 게임 닉네임을 저장하면 경기 기록을 모으기 시작합니다. 닉네임 조회는 지금 바로 쓸 수 있습니다.', { label: '닉네임 저장하러 가기', onClick: () => { location.hash = '#/account'; } })])); return; }
     if (!G.length) { v.appendChild(H.noGames()); return; }
     const R = G.filter(g => g.mode === 3), tier = R.length ? H.myTier(R) : null;
