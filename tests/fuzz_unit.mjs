@@ -119,6 +119,12 @@ for (let i = 0; i < Math.max(30, N / 50); i++) {
 // ---- 진단(insight.js): 일부러 심은 약점(새벽 판 −40)을 1순위로 찾고, 계산이 맞아떨어지는지
 vm.runInContext(fs.readFileSync(new URL('../js/insight.js', import.meta.url), 'utf8') + ';this.Insight = Insight;', ctx);
 const I = ctx.Insight;
+// 한국어 조사
+{
+  const cases = [['미스릴', '은는', '미스릴은'], ['다이아몬드', '은는', '다이아몬드는'], ['플래티넘', '은는', '플래티넘은'], ['현우', '으로로', '현우로'], ['에스텔', '으로로', '에스텔로'], ['일레븐', '으로로', '일레븐으로'],
+    ['에스텔 (도끼)', '으로로', '에스텔 (도끼)로'], ['근거리', '이가', '근거리가'], ['원거리 딜러', '을를', '원거리 딜러를'], ['3', '을를', '3을'], ['Bob', '이가', 'Bob이(가)']];
+  cases.forEach(([w, p, want]) => { const got = I.josa(w, p); if (got !== want) fail('조사', { w, p, got, want }); });
+}
 // 다중 비교: 아무 약점도 심지 않은 무작위 기록에서는 '확실'이 거의 나오지 않아야 한다 (전체 10% 문턱 → 40번 중 많아야 몇 번)
 {
   let falseSure = 0;

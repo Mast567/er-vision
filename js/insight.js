@@ -141,7 +141,7 @@ const Insight = (() => {
     uniq(g => g.charName).forEach(c => add('char', 'c:' + c, c, g => g.charName === c, { char: c, charCode: (G.find(g => g.charName === c) || {}).characterNum }));
     uniq(g => g.charName && g.startAreaName ? g.charName + '|' + g.startAreaName : null).forEach(k => {
       const [c, a] = k.split('|');
-      add('charArea', 'ca:' + k, `${c}로 ${a} 시작`, g => g.charName === c && g.startAreaName === a, { char: c, area: a, charCode: (G.find(g => g.charName === c) || {}).characterNum });
+      add('charArea', 'ca:' + k, `${josa(c, '으로로')} ${a} 시작`, g => g.charName === c && g.startAreaName === a, { char: c, area: a, charCode: (G.find(g => g.charName === c) || {}).characterNum });
     });
     add('lobby', 'lobbyHard', '로비가 우리 팀보다 200 이상 셀 때', g => g.teamAvgRp != null && g.lobbyAvgRp != null && g.teamAvgRp - g.lobbyAvgRp <= -200, { unavoidable: true, action: '킬보다 생존 우선, 4등 안을 목표로' });
     return out;
@@ -185,11 +185,24 @@ const Insight = (() => {
     losses.forEach(r => {
       if (r.action) return;
       if (r.type === 'area') { const b = bestOf('area', r.key); r.action = b ? `${r.area} 대신 ${b.area}에서 시작 (그곳은 판당 ${sign(b.groupAvg)})` : `${r.area} 시작을 줄이기`; }
-      else if (r.type === 'char') r.action = `${r.char}는 잠시 쉬고 주력으로 하기`;
+      else if (r.type === 'char') r.action = `${josa(r.char, '은는')} 잠시 쉬고 주력으로 하기`;
       else if (r.type === 'charArea') r.action = `${r.char}일 때는 ${r.area} 말고 다른 곳에서 시작`;
     });
-    strengths.forEach(r => { r.action = r.type === 'char' ? `${r.char}를 주력으로 유지` : r.type === 'area' ? `${r.area} 시작을 우선` : r.type === 'session' ? '길게 해도 흔들리지 않음. 판수를 억지로 줄일 필요 없음' : '계속 유지'; });
+    strengths.forEach(r => { r.action = r.type === 'char' ? `${josa(r.char, '을를')} 주력으로 유지` : r.type === 'area' ? `${r.area} 시작을 우선` : r.type === 'session' ? '길게 해도 흔들리지 않음. 판수를 억지로 줄일 필요 없음' : '계속 유지'; });
     return { losses, strengths, n, tested: tested.length, sureT };
+  }
+  // 한국어 조사: 앞말 끝 글자의 받침에 맞춰 붙인다. josa('미스릴', '은는') → '미스릴은', josa('현우', '으로로') → '현우로'
+  // 끝의 괄호·따옴표는 건너뛰고 읽는다("에스텔 (도끼)" → 도끼). 숫자는 읽는 소리로, 영문 등 알 수 없으면 "이(가)"처럼 둘 다 쓴다.
+  const DIGIT_FINAL = { 0: 21, 1: 8, 2: 0, 3: 16, 4: 0, 5: 0, 6: 1, 7: 8, 8: 8, 9: 0 };
+  function josa(word, pair) {
+    const w = String(word == null ? '' : word), m = w.match(/([가-힣0-9A-Za-z])[\s)\]}'"’”·.]*$/);
+    const [a, b] = pair === '으로로' ? ['으로', '로'] : [pair[0], pair[1]];
+    let fin = null;
+    if (m && /[가-힣]/.test(m[1])) fin = (m[1].charCodeAt(0) - 0xAC00) % 28;
+    else if (m && /[0-9]/.test(m[1])) fin = DIGIT_FINAL[m[1]];
+    if (fin == null) return w + `${a}(${b})`;
+    if (pair === '으로로') return w + (fin === 0 || fin === 8 ? b : a);   // ㄹ 받침은 '로'
+    return w + (fin ? a : b);
   }
   const sign = (x, d = 0) => x == null ? '-' : (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(d);
 
@@ -205,5 +218,5 @@ const Insight = (() => {
     });
   }
 
-  return { BENCH, LEVELS, tierBench, tierCombat, lobbyAdjOf, breakEvenRank, lobbyExpect, grade, explain, decompose, rankDist, expectedRp, reshape, diagnose, weekTrack, sign };
+  return { BENCH, LEVELS, tierBench, tierCombat, lobbyAdjOf, breakEvenRank, lobbyExpect, grade, explain, decompose, rankDist, expectedRp, reshape, diagnose, weekTrack, sign, josa };
 })();

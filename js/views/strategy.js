@@ -156,7 +156,7 @@
     };
     draw();
     return H.card('등수 분포 · 이렇게 바뀌면?', [
-      dist, el('p', { class: 'mu small' }, `${tier.tier}는 ${be}등까지 평균 플러스. 1등 한 판(${sgn(tb.rankNet[0])})이 8등 ${(tb.rankNet[0] / -tb.rankNet[7]).toFixed(1)}판을 메웁니다. 막대 아래 숫자는 ${tier.tier} 선수의 등수별 평균 RP(실측).`),
+      dist, el('p', { class: 'mu small' }, `${Insight.josa(tier.tier, '은는')} ${be}등까지 평균 플러스. 1등 한 판(${sgn(tb.rankNet[0])})이 8등 ${(tb.rankNet[0] / -tb.rankNet[7]).toFixed(1)}판을 메웁니다. 막대 아래 숫자는 ${tier.tier} 선수의 등수별 평균 RP(실측).`),
       el('div', { class: 'calc-sliders' }, [slider('p1', '1등 비율', `지금 ${Math.round(base[0] * 100)}% · 상위 10% 선수 18%`, 40), slider('p23', '2·3등 비율', `지금 ${Math.round((base[1] + base[2]) * 100)}%`, 50), slider('p78', '7·8등 비율', `지금 ${Math.round((base[6] + base[7]) * 100)}% · 대부분 초반 탈락`, 50)]),
       out
     ]);

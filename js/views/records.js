@@ -42,7 +42,7 @@
     const parts = [`등수 점수 ${Math.round(e.rank)}`, `킬·어시 ${Math.round(e.combat)}`].concat(e.elim == null ? [] : [`팀 전멸 ${Math.round(e.elim)}`], e.lobby == null ? [] : [`로비 보정 ${sgn(e.lobby)}`], Math.abs(e.other) >= 3 ? [`기타 ${sgn(e.other)}`] : []);
     const lines = [el('p', {}, [parts.join(' + '), ' = 게임 안 ', el('b', {}, sgn(e.inGame)), `, 입장료 ${Math.abs(e.entry)}을 빼면 `, el('b', { class: e.total >= 0 ? 'pos' : 'neg' }, sgn(e.total)), '.'])];
     const why = [];
-    if (tier) why.push(`${tier}는 ${be}등까지 평균 플러스입니다.`);
+    if (tier) why.push(`${Insight.josa(tier, '은는')} ${be}등까지 평균 플러스입니다.`);
     if (g.rpChange < 0 && g.gameRank <= be) why.push(`이 등수에서 플러스가 되려면 킬·어시가 약 ${Math.ceil(-g.rpChange / 2.5)}개 더 필요했습니다.`);
     if (g.rpChange < 0 && g.gameRank > be) why.push(`${be}등 안에 들었다면 평균 ${sgn(tb.rankNet[be - 1])} 이상이었습니다.`);
     if (gap != null) why.push(`우리 팀이 로비 평균보다 ${sgn(gap)}, 이런 로비의 기대 등수는 ${Insight.lobbyExpect(gap)}등입니다.`);

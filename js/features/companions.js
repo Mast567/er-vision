@@ -145,8 +145,8 @@
       g.games.forEach(x => { const m = (mm.get(String(x.gameId)) || []).map(y => y.char).filter(Boolean).sort(); const key = [x.charName].concat(m).join(' + '); if (!combos.has(key)) combos.set(key, []); combos.get(key).push(x); });
       const comboRows = [...combos.entries()].map(([k, v]) => Object.assign({ key: k }, Analysis.summary(v))).sort((a, b) => b.n - a.n || cmp(a, b));
       const msgs = [];
-      if (bestRange) msgs.push(`이 멤버와 할 때 <b>${esc(bestRange.key)}</b>이(가) 가장 잘 됐습니다 (${fmtRes(bestRange)}, ${bestRange.n}판).`);
-      if (bestChar) msgs.push(`캐릭터는 <b>${esc(bestChar.key)}</b>이(가) 가장 좋았습니다 (${fmtRes(bestChar)}, ${bestChar.n}판).`);
+      if (bestRange) msgs.push(`이 멤버와 할 때 <b>${esc(bestRange.key)}</b>${Insight.josa(bestRange.key, '이가').slice(String(bestRange.key).length)} 가장 잘 됐습니다 (${fmtRes(bestRange)}, ${bestRange.n}판).`);
+      if (bestChar) msgs.push(`캐릭터는 <b>${esc(bestChar.key)}</b>${Insight.josa(bestChar.key, '이가').slice(String(bestChar.key).length)} 가장 좋았습니다 (${fmtRes(bestChar)}, ${bestChar.n}판).`);
       const bestCombo = comboRows.filter(c => c.n >= 3).sort(cmp)[0];
       if (bestCombo) msgs.push(`조합은 <b>${esc(bestCombo.key)}</b>일 때 ${fmtRes(bestCombo)}으로 가장 잘 됐습니다.`);
       right.appendChild(el('div', { class: 'card section' }, [el('h3', {}, '이 멤버와 할 때 잘 되는 것'), el('div', { html: msgs.length ? msgs.map(m => `<p>${m}</p>`).join('') : '<p class="mu">3판 이상 반복된 캐릭터나 사거리가 아직 없습니다.</p>' })]));

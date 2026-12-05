@@ -28,7 +28,7 @@
       const v = r.verdict, plus = v.net >= 0;
       body.push(el('div', { class: 'rp-verdict ' + (plus ? 'pos' : 'neg') }, [
         el('div', { class: 'rp-big num' }, (plus ? '+' : '−') + Math.abs(v.net).toFixed(1)),
-        el('div', {}, [el('b', {}, `${name}로 최근 ${r.me.n}판, 판당 ${plus ? '양전' : '음전'}입니다.`),
+        el('div', {}, [el('b', {}, `${Insight.josa(name, '으로로')} 최근 ${r.me.n}판, 판당 ${plus ? '양전' : '음전'}입니다.`),
           el('p', {}, `같은 구간(${bandName}) ${name} 평균은 판당 ${v.avgNet >= 0 ? '+' : '−'}${Math.abs(v.avgNet).toFixed(1)}입니다. 플레이로 바꿀 수 있는 부분 중 가장 크게 차이 나는 곳은 ${v.main.name}(${v.main.diff >= 0 ? '+' : '−'}${Math.abs(v.main.diff).toFixed(1)})입니다.${v.why ? ' ' + v.why : ''}`)])
       ]));
       body.push(el('div', { class: 'rp-parts' }, v.parts.map(p => el('div', { class: 'rp-part' }, [el('span', { class: 'mu small' }, p.name), el('b', { class: 'num ' + (p.diff >= 0 ? 'pos' : 'neg') }, (p.diff >= 0 ? '+' : '−') + Math.abs(p.diff).toFixed(1)),
@@ -37,7 +37,7 @@
     if (r.style && r.style.length) body.push(el('div', { class: 'rp-sec' }, [el('h4', {}, `당신의 ${name}`),
       el('ul', { class: 'rp-list' }, r.style.map(x => el('li', { class: x.bad === true ? 'bad' : x.bad === false ? 'good' : '' }, [x.text + '. ', el('span', { class: 'mu small num' }, `${D[x.k].name} ${D[x.k].f(x.me)} · 평균 ${D[x.k].f(x.avg)}`)])))]));
     else if (r.verdict) body.push(el('div', { class: 'rp-sec' }, [el('h4', {}, `당신의 ${name}`), el('p', { class: 'mu' }, '같은 구간 선수와 눈에 띄게 다른 플레이 지표가 없습니다.')]));
-    if (r.recipe && r.recipe.length) body.push(el('div', { class: 'rp-sec' }, [el('h4', {}, `${name}로 RP를 올린 판은 이랬습니다`),
+    if (r.recipe && r.recipe.length) body.push(el('div', { class: 'rp-sec' }, [el('h4', {}, `${Insight.josa(name, '으로로')} RP를 올린 판은 이랬습니다`),
       el('ul', { class: 'rp-list' }, r.recipe.map(x => el('li', {}, [`${D[x.k].name}: 플러스 판 `, el('b', { class: 'num' }, D[x.k].f(x.plus)), ', 마이너스 판 ', el('b', { class: 'num' }, D[x.k].f(x.minus)),
         r.keep && r.keep.includes(x.k) ? el('span', { class: 'rp-ok' }, ' 내 판도 플러스 쪽') : null]))),
       el('p', { class: 'mu small' }, `같은 구간 ${name} 표본 ${(r.P.all.n).toLocaleString('ko-KR')}판 중 RP가 오른 판 ${Math.round(r.P.plusRate * 100)}%와 나머지를 비교했습니다. 오른 판의 결과이기도 해서, 그대로 하면 오른다는 보장은 아닙니다.`)]));
