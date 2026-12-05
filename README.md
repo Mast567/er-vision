@@ -69,7 +69,7 @@ worker/src/ext.js        확장 고리, worker/src/features/*.js 기능별 서�
 worker/migrations/*.sql  D1 테이블 구조
 tools/version.py         버전 맞추기 (아래)
 tools/build_names.py     이름표 SQL 만들기 (update-names.yml 주간 작업에서 씀)
-tools/mock_*.py          개발용 가짜 게임 API·디스코드·구글 로그인
+tools/mock_discord.py    개발용 가짜 디스코드·구글 로그인 (가짜 게임 API는 tests/mock_random_api.py)
 tests/                   자동 시험 (아래)
 research/                기준값·실험체 가이드 분석 코드 (원자료는 올리지 않음)
 apps-script/             v0.1 시절 구글 시트 데이터 창구 (더 쓰지 않음, 기록용)
