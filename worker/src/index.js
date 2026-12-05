@@ -4,7 +4,7 @@ import { ext } from './ext.js';
 import { startLogin, finishLogin, sessionUser, loginsReady, allowedOrigins, linkStart, unlinkLogin } from './auth.js';
 import { CORS, sendRaw, okObj, fail, toInt } from './util.js';
 import { DATA_V } from './er-api.js';
-import { makeCtx, withLock, settings, seasonStats, lookupUid, refreshMeta } from './store.js';
+import { makeCtx, withLock, kvGet, kvPut, settings, seasonStats, lookupUid, refreshMeta } from './store.js';
 import { ownerUid, ownerRefresh, pendingOwner, workJob, deepLookup, jobStatus, quickLookup, historyLookup, ownerHistory } from './collect.js';
 import { quota, deleteAccount, importData, bootstrap, saveTiers } from './user.js';
 import { guestLookup, guestHistory } from './guest.js';
@@ -15,7 +15,8 @@ const VERSION = 'v0.7.5';
 const OWNER_REFRESH_MS = 6 * 3600 * 1000;
 const META_REFRESH_MS = 24 * 3600 * 1000;
 const MAX_SEASONS = 8;
-const ACTIVE_MS = 60 * 86400 * 1000;   // 60일 안에 들어온 사람만 자동 수집 (게임 API는 90일까지만 보관)
+const ACTIVE_MS = 60 * 86400 * 1000;
+const CACHE_KEEP_MS = 30 * 86400 * 1000;   // 닉네임 조회로 받은 남의 경기는 마지막 조회 뒤 30일만 둔다   // 60일 안에 들어온 사람만 자동 수집 (게임 API는 90일까지만 보관)
 
 // 브라우저가 다른 사이트에서 이 서버를 부를 때는 우리 사이트(SITE_ORIGINS)만 응답을 읽을 수 있게 한다.
 // Origin 이 없는 요청(주소창, 서버끼리)은 그대로 둔다.
@@ -80,10 +81,20 @@ async function handle(request, env) {
 }
 
 // 1분마다: 만료된 kv 정리 → 정밀 분석 대기열 → 가장 오래 수집하지 않은 사용자 한 명(형식이 낮은 경기 다시 채우기 포함) → 메타
+// 하루 한 번: 오래 조회되지 않은 닉네임의 경기 캐시를 지운다. 진행 중인 정밀 분석(jobs)이나 대기 중인 것은 남긴다.
+async function pruneCache(ctx) {
+  const old = Date.now() - CACHE_KEEP_MS, stale = "SELECT nickname FROM cache_users WHERE last_fetch < ? AND status <> 'queued' AND nickname NOT IN (SELECT nickname FROM jobs)";
+  await ctx.db.batch([
+    ctx.db.prepare(`DELETE FROM cache_games WHERE nickname IN (${stale})`).bind(old),
+    ctx.db.prepare(`DELETE FROM cache_users WHERE nickname IN (${stale})`).bind(old)
+  ]);
+}
+
 async function tick(env) {
   const ctx = makeCtx(env);
   await withLock(ctx, 'tick', 55000, async () => {
     await ctx.db.prepare("DELETE FROM kv WHERE expires < ?").bind(Date.now()).run();
+    if (!(await kvGet(ctx, 'prunedAt'))) { await pruneCache(ctx); await kvPut(ctx, 'prunedAt', String(Date.now()), 86400); }
     if (await workJob(ctx)) return;
     const now = Date.now();
     const u = await ctx.db.prepare(`SELECT * FROM users u WHERE u.nickname <> '' AND u.last_seen > ?

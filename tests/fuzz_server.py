@@ -292,6 +292,15 @@ class Run:
             self.sql("INSERT INTO kv (key, value, expires) VALUES ('old:x', '1', 1)")
             http(self.W + '__scheduled?cron=*+*+*+*+*')
             self.check(not self.sql("SELECT key FROM kv WHERE key = 'old:x'"), '10단계: 만료된 kv가 지워지지 않음')
+            # 오래 조회되지 않은 닉네임의 경기 캐시는 하루 한 번 지운다 (최근 것은 남긴다)
+            q_nick = lambda n: "'" + n.replace("'", "''") + "'"
+            self.sql("UPDATE cache_users SET last_fetch = 1, status = 'done' WHERE nickname = " + q_nick(nick_b))
+            self.sql("DELETE FROM jobs WHERE nickname = " + q_nick(nick_b))
+            self.sql("DELETE FROM kv WHERE key = 'prunedAt'")
+            kept = self.sql("SELECT COUNT(*) AS n FROM cache_games WHERE nickname <> " + q_nick(nick_b))[0]['n']
+            http(self.W + '__scheduled?cron=*+*+*+*+*')
+            self.check(self.sql("SELECT COUNT(*) AS n FROM cache_games WHERE nickname = " + q_nick(nick_b))[0]['n'] == 0, '10단계: 오래된 조회 캐시가 지워지지 않음')
+            self.check(self.sql("SELECT COUNT(*) AS n FROM cache_games WHERE nickname <> " + q_nick(nick_b))[0]['n'] == kept, '10단계: 최근 조회 캐시까지 지워짐')
 
             # 11단계: 로그인 없는 최근 기록 조회 (이름표는 결과에 나오는 것만, 전체 한도, 동시 1건, 캐시는 한도와 무관)
             self.sql("INSERT INTO settings (key, value) VALUES ('names', '" + json.dumps({'characters': {str(i): f'캐릭{i}' for i in range(1, 120)}, 'areas': {str(i): f'지역{i}' for i in range(0, 40)}, 'weapons': {}, 'traits': {}, 'tactical': {}}) + "') ON CONFLICT(key) DO UPDATE SET value = excluded.value")
