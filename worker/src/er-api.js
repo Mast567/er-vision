@@ -122,7 +122,12 @@ const codes = v => (Array.isArray(v) ? v : []).map(toNum).filter(x => x !== null
 // 페이즈별 킬·데스는 문서상 코발트 전용이라 코발트에서만 담는다.
 // 장비 등급 평균: equipmentGrade = {칸: 등급}. 숫자 칸만, 없으면 null. 소수 둘째 자리까지
 function gradeAvg(eg) {
-  const v = eg && typeof eg === 'object' && !Array.isArray(eg) ? Object.values(eg).map(toNum).filter(x => x !== null) : [];
+  const v =
+    eg && typeof eg === 'object' && !Array.isArray(eg)
+      ? Object.values(eg)
+          .map(toNum)
+          .filter(x => x !== null)
+      : [];
   return v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 100) / 100 : null;
 }
 export function listFields(g) {
