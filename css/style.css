@@ -1360,6 +1360,25 @@ details.evidence[open] > summary {
 .today-text {
   flex: 1 1 480px;
 }
+.habit-recent {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.habit-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+.habit-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid var(--neg);
+}
+.habit-dot.ok {
+  background: var(--pos);
+  border-color: var(--pos);
+}
 .met {
   display: grid;
   grid-template-columns: 110px 64px minmax(0, 1fr) 96px;

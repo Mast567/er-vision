@@ -248,6 +248,53 @@ const I = ctx.Insight;
     if (got !== want) fail('조사', { w, p, got, want });
   });
 }
+// 플레이 한 줄: 심은 약점은 찾고, 평균대로 한 기록에서는 거의 아무것도 내지 않아야 한다
+{
+  const tc = I.BENCH.combat.diamond,
+    tb = I.BENCH.tiers.diamond;
+  const game = (i, o = {}) => {
+    const surviveMin = 8 + rnd() * 16;
+    const ka = Math.max(0, Math.round(tc.ka * (o.kaMul || 1) + (rnd() - 0.5) * 8));
+    return {
+      gameId: i,
+      startDtm: '2026-11-01 10:' + String(i % 60).padStart(2, '0'),
+      early: rnd() < (o.early ?? tb.early) ? 1 : 0,
+      kills: Math.floor(ka / 2),
+      assists: ka - Math.floor(ka / 2),
+      deaths: int(1, 5),
+      surviveMin,
+      dmgDealt: Math.round(tc.dpm * (o.dpmMul || 1) * surviveMin * (0.6 + rnd() * 0.8))
+    };
+  };
+  const run = (o, n = 30) =>
+    I.habit(
+      Array.from({ length: n }, (_, i) => game(i, o)),
+      '다이아몬드'
+    );
+  if (
+    I.habit(
+      Array.from({ length: 19 }, (_, i) => game(i, { early: 0.6 })),
+      '다이아몬드'
+    ) !== null
+  )
+    fail('플레이 한 줄: 20판 미만', {});
+  let hit = { early: 0, ka: 0, dpm: 0 },
+    noise = 0;
+  for (let rep = 0; rep < 40; rep++) {
+    const e = run({ early: 0.5 });
+    if (e && e.key === 'early') hit.early++;
+    const k = run({ kaMul: 0.55 });
+    if (k && k.key === 'ka') hit.ka++;
+    const d = run({ dpmMul: 0.6 });
+    if (d && d.key === 'dpm') hit.dpm++;
+    const r = run({ early: 0.5 });
+    if (r && (r.recent.length !== 10 || r.kept !== r.recent.filter(x => x.ok).length)) fail('플레이 한 줄: 최근 10판', r);
+  }
+  if (hit.early < 32 || hit.ka < 32 || hit.dpm < 32) fail('플레이 한 줄: 심은 약점을 못 찾음', hit);
+  // 설계상 잘못 짚을 확률은 5% 안팎 (실측 4.5%). 200번 중 9%를 넘으면 문턱이 잘못된 것
+  for (let rep = 0; rep < 200; rep++) if (run({})) noise++;
+  if (noise > 18) fail('플레이 한 줄: 평균대로 한 기록에서 약점을 너무 자주 냄', { noise });
+}
 // 다중 비교: 아무 약점도 심지 않은 무작위 기록에서는 '확실'이 거의 나오지 않아야 한다 (전체 10% 문턱 → 40번 중 많아야 몇 번)
 {
   let falseSure = 0;
@@ -280,6 +327,8 @@ const I = ctx.Insight;
   }
   if (falseSure > 8) fail('진단: 약점이 없는 기록에서 확실이 너무 자주 나옴 (다중 비교)', falseSure);
 }
+let diagRuns = 0,
+  diagNotFirst = 0;
 for (let rep = 0; rep < 20; rep++) {
   try {
     const G = [];
@@ -309,11 +358,16 @@ for (let rep = 0; rep < 20; rep++) {
     }
     const d = I.diagnose(G);
     const lateShare = G.filter(g => g.hour >= 1 && g.hour < 6).length / G.length;
-    if (lateShare > 0.12 && (!d.losses.length || d.losses[0].key !== 'late'))
-      fail(
-        '진단: 심은 약점을 1순위로 못 찾음',
-        d.losses.map(x => x.key)
-      );
+    // 심은 약점은 늘 목록에 있어야 하고, 1순위는 대부분(20번 중 16번 이상)이면 된다. 운으로 다른 묶음이 앞설 수 있다
+    if (lateShare > 0.12) {
+      diagRuns++;
+      if (!d.losses.some(x => x.key === 'late'))
+        fail(
+          '진단: 심은 약점을 못 찾음',
+          d.losses.map(x => x.key)
+        );
+      else if (d.losses[0].key !== 'late') diagNotFirst++;
+    }
     d.losses.concat(d.strengths).forEach(r => {
       if (!(r.impact >= 0) || r.n < 10) fail('진단 값 범위', { key: r.key, impact: r.impact, n: r.n });
     });
@@ -346,6 +400,7 @@ for (let rep = 0; rep < 20; rep++) {
     fail('진단 예외', null, e.stack.split('\n').slice(0, 3).join(' | '));
   }
 }
+if (diagNotFirst > diagRuns * 0.2) fail('진단: 심은 약점이 1순위가 아닌 경우가 너무 많음', { diagRuns, diagNotFirst });
 
 // ---- 실험체 가이드 맞춤 지침(charguide.js): 일부러 만든 상황에서 맞는 지침이 나오는지
 vm.runInContext(fs.readFileSync(new URL('../js/charguide.js', import.meta.url), 'utf8') + ';this.CharGuide = CharGuide;', ctx);

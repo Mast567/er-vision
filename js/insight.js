@@ -455,6 +455,88 @@ const Insight = (() => {
     });
   }
 
+  // ---- 플레이 한 줄: 최근 랭크 판의 게임 안 습관 중 같은 티어 평균보다 확실히 부족한 것 하나와, 판마다 지켰는지.
+  // 지표는 같은 등수·티어 안에서 게임 안 RP와 관계가 확인된 것만 (킬+어시 +0.82 · 분당 딜 +0.42) + 초반 생존.
+  // KDA는 뺐다: 관계의 대부분이 킬+어시에서 오고, 데스만으로는 관계가 없다(−0.03).
+  // 킬+어시·분당 딜은 오래 살수록 커지므로, 초반 탈락이 함께 부족하면 초반 생존이 먼저 뽑히게 상대 부족분이 큰 순으로 고른다.
+  // 기준값이 "합계 ÷ 합계"(예: 분당 딜 = 전체 딜 ÷ 전체 분)이므로 내 값도 같은 방식으로 재고, 오차는 비율 추정의 표준 공식으로 잰다.
+  const num = k => g => Number(g[k]) || 0;
+  const HABITS = [
+    {
+      key: 'early',
+      label: '초반 생존',
+      unit: '10분 안 탈락',
+      lowerBetter: true,
+      num: g => (g.early ? 1 : 0),
+      den: () => 1,
+      base: (tb, tc) => tb.early,
+      fmt: v => Math.round(v * 100) + '%',
+      action: '첫 10분은 싸움보다 장비 완성 먼저',
+      pass: g => !g.early,
+      passText: () => '10분 넘게 생존'
+    },
+    {
+      key: 'ka',
+      label: '교전 참여',
+      unit: '판당 킬+어시',
+      num: g => num('kills')(g) + num('assists')(g),
+      den: () => 1,
+      base: (tb, tc) => tc.ka,
+      fmt: v => v.toFixed(1),
+      action: '팀원이 싸우면 빨리 합류하기',
+      pass: (g, b) => num('kills')(g) + num('assists')(g) >= b,
+      passText: b => `킬+어시 ${Math.ceil(b)} 이상`
+    },
+    {
+      key: 'dpm',
+      label: '딜 넣기',
+      unit: '분당 딜',
+      num: g => (g.dmgDealt == null ? null : Number(g.dmgDealt) || 0),
+      den: g => (g.dmgDealt == null ? null : Math.max(1, num('surviveMin')(g))),
+      base: (tb, tc) => tc.dpm,
+      fmt: v => Math.round(v).toLocaleString('ko-KR'),
+      action: '싸울 때 스킬을 아끼지 말고 다 쓰기',
+      pass: (g, b) => g.dmgDealt != null && g.dmgDealt / Math.max(1, num('surviveMin')(g)) >= b,
+      passText: b => `분당 딜 ${Math.round(b).toLocaleString('ko-KR')} 이상`
+    }
+  ];
+  function habit(R, tierName, opts = {}) {
+    const L = R.slice(-(opts.window || 30)),
+      minN = opts.minN || 20;
+    if (L.length < minN) return null;
+    const tb = tierBench(tierName),
+      tc = tierCombat(tierName);
+    // 습관 여러 개를 함께 보므로 문턱도 그 수로 나눈다 (한쪽 5%)
+    const sureT = zUpper(0.05 / HABITS.length);
+    const found = [];
+    HABITS.forEach(h => {
+      const rows = L.map(g => [h.num(g), h.den(g)]).filter(([x, d]) => x != null && d != null && Number.isFinite(x) && d > 0);
+      const base = h.base(tb, tc);
+      if (rows.length < minN || !base) return;
+      const X = rows.map(r => r[0]),
+        D = rows.map(r => r[1]);
+      const m = X.reduce((t, x) => t + x, 0) / D.reduce((t, d) => t + d, 0);
+      const se = Math.sqrt(variance(rows.map(([x, d]) => x - m * d)) / rows.length) / mean(D);
+      const gap = h.lowerBetter ? m - base : base - m; // 양수 = 부족
+      if (gap <= 0 || !se || gap / se < sureT) return;
+      found.push({ h, m, base, short: gap / base });
+    });
+    if (!found.length) return null;
+    const { h, m, base, short } = found.sort((a, b) => b.short - a.short)[0];
+    const recent = L.slice(-10).map(g => ({ g, ok: h.pass(g, base) }));
+    return {
+      key: h.key,
+      label: h.label,
+      action: h.action,
+      text: `${h.unit} ${h.fmt(m)} (같은 티어 ${h.fmt(base)})`,
+      passText: h.passText(base),
+      short,
+      n: L.length,
+      recent,
+      kept: recent.filter(x => x.ok).length
+    };
+  }
+
   return {
     BENCH,
     LEVELS,
@@ -471,6 +553,7 @@ const Insight = (() => {
     reshape,
     diagnose,
     weekTrack,
+    habit,
     sign,
     josa
   };

@@ -174,6 +174,25 @@
       el('a', { href: '#/strategy' }, '전략에서 자세히')
     ]);
   }
+  // ---- 플레이 한 줄: 게임 안 습관 하나 + 최근 10판에서 지켰는지 (Insight.habit)
+  function habitLine(R, tier) {
+    const h = Insight.habit(R, tier.tier);
+    if (!h) return null;
+    return el('section', { class: 'today habit' }, [
+      el('span', { class: 'today-kicker' }, '플레이 한 줄'),
+      el('span', { class: 'today-text' }, [`${h.label}: ${h.text}. `, el('b', {}, h.action), '.']),
+      el('span', { class: 'habit-recent' }, [
+        el(
+          'span',
+          { class: 'habit-dots', role: 'img', 'aria-label': `최근 10판 중 ${h.kept}판 달성 (기준: ${h.passText})` },
+          h.recent.map(x =>
+            el('span', { class: 'habit-dot' + (x.ok ? ' ok' : ''), title: `${x.g.startDtm.slice(5, 16)} · ${x.ok ? '달성' : '미달'}` })
+          )
+        ),
+        el('span', { class: 'mu small' }, `최근 ${h.recent.length}판 중 ${h.kept}판 · ${h.passText}`)
+      ])
+    ]);
+  }
   // ---- 핵심 지표: 선수 분포 위 내 위치와 등급
   function posOnDist(v, d, lowerBetter) {
     // 다섯 점(나쁜 쪽부터)을 10·25·50·75·90% 자리에 놓고 그 사이는 직선으로
@@ -358,6 +377,8 @@
       v.appendChild(goalCard(R, tier));
       const t = todayLine(R, diag);
       if (t) v.appendChild(t);
+      const hb = habitLine(R, tier);
+      if (hb) v.appendChild(hb);
       v.appendChild(R.length >= 10 ? metricsCard(R, tier) : H.card('핵심 지표', [H.empty('랭크 10판부터 등급을 붙입니다.')]));
       const w = weeklyChart(R, tier);
       v.appendChild(
