@@ -2,7 +2,7 @@
    화면은 js/views/*.js 와 js/features/*.js 가 ERV.registerView 로 등록한다. */
 const ERV = (() => {
   const { $, el, toast, killCharts } = UI;
-  const VERSION = 'v0.7.7';
+  const VERSION = 'v0.7.8';
   const S = {
     boot: null,
     games: [],
