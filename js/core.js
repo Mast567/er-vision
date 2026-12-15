@@ -15,6 +15,7 @@ const ERV = (() => {
     lookup: null,
     lookupPending: null,
     lookupRange: 30,
+    guideTab: 'me',
     loginError: '',
     linked: '',
     guestRef: null

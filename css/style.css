@@ -1854,6 +1854,28 @@ details.evidence[open] > summary {
   gap: var(--gap);
 }
 /* 실험체 가이드 */
+/* 가이드 보기 탭: 무기 탭(버튼 묶음)과 구분되게 밑줄 탭 모양 */
+.cg-viewtabs .seg {
+  display: flex;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--ln);
+  border-radius: 0;
+  padding: 0;
+  gap: 4px;
+}
+.cg-viewtabs .seg-btn {
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  padding: 8px 14px;
+  font-size: 14px;
+}
+.cg-viewtabs .seg-btn.on {
+  background: none;
+  color: var(--tx);
+  border-bottom-color: var(--ac);
+}
 .cg-bar {
   display: flex;
   align-items: center;

@@ -540,23 +540,19 @@
           return;
         }
         const cmp = compareCard(c, L, rp);
-        box.append(
-          ...[
-            el('div', { class: 'cg-bar' }, [
-              picker(G, codes, code),
-              el(
-                'span',
-                { class: 'mu small' },
-                `표본 ${UI.fmtI(d.games)}판 (${d.from} ~ ${d.to}) · 선수 기록 ${UI.fmtI(d.rows)}줄 · 밸런스 패치가 나오면 다시 잽니다`
-              )
-            ]),
-            weaponTabs(item, code, wpn, L0),
+        // 가이드가 길어서 세 탭으로 나눈다. 고른 탭은 다른 실험체·무기로 옮겨도 유지한다 (S.guideTab)
+        const tabs = [
+          ['me', '내 리포트'],
+          ['why', 'RP·성적 요인'],
+          ['build', '빌드 선택']
+        ];
+        const panes = {
+          me: () => [
             reportCard(c, code, L, rp, label),
-            el('div', { class: 'grid two top' }, [profileCard(r, code, label), tipsCard(c, L, rp)]),
-            cmp
-              ? el('div', { class: 'grid two top' }, [cmp, sourceCard(c)])
-              : el('div', { class: 'grid two top' }, [sourceCard(c), driverCard(c)]),
-            cmp ? driverCard(c) : null,
+            el('div', { class: 'grid two top' }, [profileCard(r, code, label), el('div', { class: 'stack' }, [tipsCard(c, L, rp), cmp])])
+          ],
+          why: () => [el('div', { class: 'grid two top' }, [sourceCard(c), driverCard(c)])],
+          build: () => [
             el('div', { class: 'grid two top' }, [
               buildCard('코어 특성', c.cores, 'traits', '특성'),
               buildCard('무기별 성적 (이 캐릭터 전체)', item.all.weapons, 'weapons', '무기')
@@ -570,7 +566,34 @@
               { class: 'mu small' },
               '"다른 선택보다"는 같은 실험체+무기에서 그 선택을 한 판과 안 한 판의 평균 등수 차이입니다(무기별 성적만 캐릭터 전체 기준). 잘하는 사람이 고르는 선택일 수도 있어서 원인으로 단정하지는 않습니다. 확실 = 오차의 2배를 넘음, 참고 = 1배를 넘음.'
             )
-          ].filter(Boolean)
+          ]
+        };
+        if (!panes[S.guideTab]) S.guideTab = 'me';
+        const tabBar = el('div', { class: 'cg-viewtabs' });
+        const pane = el('div', { class: 'stack' });
+        const show = () => {
+          tabBar.replaceChildren(
+            H.segmented('가이드 보기', tabs, S.guideTab, t => {
+              S.guideTab = t;
+              show();
+              tabBar.querySelector('.seg-btn.on').focus(); // 다시 그려도 키보드 위치를 잃지 않게
+            })
+          );
+          pane.replaceChildren(...panes[S.guideTab]().filter(Boolean));
+        };
+        show();
+        box.append(
+          el('div', { class: 'cg-bar' }, [
+            picker(G, codes, code),
+            el(
+              'span',
+              { class: 'mu small' },
+              `표본 ${UI.fmtI(d.games)}판 (${d.from} ~ ${d.to}) · 선수 기록 ${UI.fmtI(d.rows)}줄 · 밸런스 패치가 나오면 다시 잽니다`
+            )
+          ]),
+          weaponTabs(item, code, wpn, L0),
+          tabBar,
+          pane
         );
       })
       .catch(e => {
