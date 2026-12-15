@@ -100,9 +100,14 @@ class Run:
             except Exception:
                 os.killpg(p.pid, signal.SIGKILL)
 
+    # 시험용 서버(wrangler dev)가 같은 DB 파일에 쓰는 순간과 겹치면 읽기가 가끔 실패한다(잠김). 몇 번 다시 시도하고, 끝내 실패하면 그 이유를 보인다.
     def sql(self, cmd):
-        out = subprocess.run(['npx', 'wrangler', 'd1', 'execute', 'er-vision', '--local', '--persist-to', os.path.join(self.tmp, 'state'), '--json', '--command', cmd], cwd=self.tmp, capture_output=True, text=True, check=True).stdout
-        return json.loads(out)[0]['results']
+        for attempt in range(5):
+            r = subprocess.run(['npx', 'wrangler', 'd1', 'execute', 'er-vision', '--local', '--persist-to', os.path.join(self.tmp, 'state'), '--json', '--command', cmd], cwd=self.tmp, capture_output=True, text=True)
+            if r.returncode == 0:
+                return json.loads(r.stdout)[0]['results']
+            time.sleep(0.5 * (attempt + 1))
+        raise RuntimeError('DB 명령 실패: ' + cmd[:120] + ' / ' + (r.stderr or r.stdout)[-400:])
 
     # provider: discord | google. link: 내 계정에서 받은 연결용 표. 돌아온 주소의 #뒤(login=, linked=, login_error=)를 돌려준다.
     def oauth(self, who, provider='discord', link=None):
