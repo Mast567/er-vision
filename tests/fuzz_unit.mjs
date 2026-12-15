@@ -5,32 +5,79 @@ import { listFields, normGame, listPatch, extractPlayers, attachDetail } from '.
 
 const N = Number(process.argv[2] || 3000);
 let seed = Number(process.argv[3] || 12345) * 7919 + 1;
-const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+const rnd = () => {
+  seed = (seed * 1103515245 + 12345) % 2147483648;
+  return seed / 2147483648;
+};
 const pick = a => a[Math.floor(rnd() * a.length)];
 const int = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const fails = [];
-const fail = (what, input, extra) => { if (fails.length < 20) fails.push({ what, input: JSON.stringify(input).slice(0, 300), extra }); };
+const fail = (what, input, extra) => {
+  if (fails.length < 20) fails.push({ what, input: JSON.stringify(input).slice(0, 300), extra });
+};
 
 const weird = () => pick([undefined, null, 0, -1, 1.5, '', '12', 'abc', NaN, [], {}, true, false, '9'.repeat(20)]);
-const maybe = (v) => rnd() < 0.15 ? weird() : rnd() < 0.1 ? undefined : v;
-const killMap = () => { const o = {}; for (let i = 0; i < int(0, 4); i++) o[int(1, 90)] = int(1, 3); return pick([JSON.stringify(o), o, '{broken', '', null, undefined, 5]); };
+const maybe = v => (rnd() < 0.15 ? weird() : rnd() < 0.1 ? undefined : v);
+const killMap = () => {
+  const o = {};
+  for (let i = 0; i < int(0, 4); i++) o[int(1, 90)] = int(1, 3);
+  return pick([JSON.stringify(o), o, '{broken', '', null, undefined, 5]);
+};
 function randRow() {
   const mode = pick([2, 3, 3, 3, 6, 8, undefined]);
-  const before = int(0, 9000), gain = int(-20, 200), cost = -int(0, 90);
+  const before = int(0, 9000),
+    gain = int(-20, 200),
+    cost = -int(0, 90);
   return {
-    gameId: maybe(int(1, 9e7)), matchingMode: mode, matchingTeamMode: maybe(3), seasonId: maybe(pick([0, 41, 39])),
+    gameId: maybe(int(1, 9e7)),
+    matchingMode: mode,
+    matchingTeamMode: maybe(3),
+    seasonId: maybe(pick([0, 41, 39])),
     startDtm: maybe(pick(['2026-11-12T19:29:31.031+0900', '2026-01-01T00:00:00', '', 'garbage'])),
-    characterNum: maybe(int(1, 92)), gameRank: maybe(int(1, 8)), playerKill: maybe(int(0, 15)), playerAssistant: maybe(int(0, 15)), playerDeaths: maybe(int(0, 8)),
-    teamKill: maybe(int(0, 30)), damageToPlayer: maybe(int(0, 60000)), damageFromPlayer: maybe(int(0, 60000)), damageToMonster: maybe(int(0, 90000)),
-    playTime: maybe(int(0, 2000)), duration: maybe(int(0, 2000)), placeOfStart: maybe(pick(['60', 60, '', 'x', null])),
-    deathsPhaseOne: maybe(int(0, 3)), deathsPhaseTwo: maybe(int(0, 3)), deathsPhaseThree: maybe(int(0, 3)), killsPhaseOne: maybe(int(0, 3)),
-    mmrBefore: maybe(before), mmrAfter: maybe(before + gain + cost), rankPoint: maybe(before + gain + cost), mmrGainInGame: maybe(gain), mmrLossEntryCost: maybe(cost),
-    gambit: maybe(rnd() < 0.1), mmrGainGambit: maybe(int(-50, 300)), mmrAvg: maybe(int(0, 9000)),
-    bestWeapon: maybe(int(1, 25)), bestWeaponLevel: maybe(int(1, 20)), traitFirstCore: maybe(7100501), traitFirstSub: maybe([7110101, 7111201]), traitSecondSub: maybe([7211401]),
-    tacticalSkillGroup: maybe(pick([30, 70, 160])), routeIdOfStart: maybe(int(0, 99999)), deathDetails: killMap(), killDetails: killMap(),
-    viewContribution: maybe(int(0, 90)), totalGainVFCredit: maybe(int(0, 3000)), crGetAnimal: maybe(int(0, 500)),
-    teamElimination: maybe(int(0, 5)), clutchCount: maybe(int(0, 2)), terminateCount: maybe(int(0, 2)), teamNumber: maybe(int(1, 8)),
-    nickname: maybe(pick(['돛대', 'a"b', 'x\\y', '😀', ''])), preMade: maybe(int(1, 3)), premadeMatchingType: maybe(int(0, 2)), victory: maybe(int(0, 1))
+    characterNum: maybe(int(1, 92)),
+    gameRank: maybe(int(1, 8)),
+    playerKill: maybe(int(0, 15)),
+    playerAssistant: maybe(int(0, 15)),
+    playerDeaths: maybe(int(0, 8)),
+    teamKill: maybe(int(0, 30)),
+    damageToPlayer: maybe(int(0, 60000)),
+    damageFromPlayer: maybe(int(0, 60000)),
+    damageToMonster: maybe(int(0, 90000)),
+    playTime: maybe(int(0, 2000)),
+    duration: maybe(int(0, 2000)),
+    placeOfStart: maybe(pick(['60', 60, '', 'x', null])),
+    deathsPhaseOne: maybe(int(0, 3)),
+    deathsPhaseTwo: maybe(int(0, 3)),
+    deathsPhaseThree: maybe(int(0, 3)),
+    killsPhaseOne: maybe(int(0, 3)),
+    mmrBefore: maybe(before),
+    mmrAfter: maybe(before + gain + cost),
+    rankPoint: maybe(before + gain + cost),
+    mmrGainInGame: maybe(gain),
+    mmrLossEntryCost: maybe(cost),
+    gambit: maybe(rnd() < 0.1),
+    mmrGainGambit: maybe(int(-50, 300)),
+    mmrAvg: maybe(int(0, 9000)),
+    bestWeapon: maybe(int(1, 25)),
+    bestWeaponLevel: maybe(int(1, 20)),
+    traitFirstCore: maybe(7100501),
+    traitFirstSub: maybe([7110101, 7111201]),
+    traitSecondSub: maybe([7211401]),
+    tacticalSkillGroup: maybe(pick([30, 70, 160])),
+    routeIdOfStart: maybe(int(0, 99999)),
+    deathDetails: killMap(),
+    killDetails: killMap(),
+    viewContribution: maybe(int(0, 90)),
+    totalGainVFCredit: maybe(int(0, 3000)),
+    crGetAnimal: maybe(int(0, 500)),
+    teamElimination: maybe(int(0, 5)),
+    clutchCount: maybe(int(0, 2)),
+    terminateCount: maybe(int(0, 2)),
+    teamNumber: maybe(int(1, 8)),
+    nickname: maybe(pick(['돛대', 'a"b', 'x\\y', '😀', ''])),
+    preMade: maybe(int(1, 3)),
+    premadeMatchingType: maybe(int(0, 2)),
+    victory: maybe(int(0, 1))
   };
 }
 
@@ -39,7 +86,14 @@ const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 for (let i = 0; i < N; i++) {
   const g = randRow();
   let f, n, p;
-  try { f = listFields(g); n = normGame(g); p = JSON.parse(listPatch(g)); } catch (e) { fail('listFields 예외', g, e.message); continue; }
+  try {
+    f = listFields(g);
+    n = normGame(g);
+    p = JSON.parse(listPatch(g));
+  } catch (e) {
+    fail('listFields 예외', g, e.message);
+    continue;
+  }
   if (typeof f.rpChange !== 'number' || !Number.isFinite(f.rpChange)) fail('rpChange가 숫자가 아님', g, f.rpChange);
   if (g.matchingMode !== 6 && [f.d1, f.d2, f.d3, f.k1, f.k2, f.k3].some(x => x !== null)) fail('코발트가 아닌데 페이즈 값', g);
   if (f.killers !== null && !isObj(f.killers)) fail('killers 형식', g, f.killers);
@@ -47,27 +101,50 @@ for (let i = 0; i < N; i++) {
   if (typeof f.surviveMin !== 'number' || Number.isNaN(f.surviveMin)) fail('surviveMin NaN', g, f.surviveMin);
   if (n.mate1 !== '' || n.teamAvgRp !== null) fail('normGame 상세 기본값', g);
   if (p.killerChar !== null || p.deathArea !== null || 'mate1' in p) fail('listPatch 내용', g, p);
-  const s = JSON.stringify(n); if (JSON.parse(s).v !== 2) fail('직렬화', g);
-  if (Number.isFinite(g.mmrAfter) && Number.isFinite(g.mmrBefore) && f.rpChange !== g.mmrAfter - g.mmrBefore) fail('RP 변화 = 전후 차이', g, f.rpChange);
+  const s = JSON.stringify(n);
+  if (JSON.parse(s).v !== 2) fail('직렬화', g);
+  if (Number.isFinite(g.mmrAfter) && Number.isFinite(g.mmrBefore) && f.rpChange !== g.mmrAfter - g.mmrBefore)
+    fail('RP 변화 = 전후 차이', g, f.rpChange);
 }
 
 // 2) 상세 정규식 추출 = 실제 JSON 해석과 같아야 한다
 const nickChars = ['a', '가', '"', '\\', '/', '\n', '\t', '😀', ' ', 'é', '\u0001'];
 for (let i = 0; i < N / 3; i++) {
   const players = Array.from({ length: int(1, 24) }, () => {
-    const o = { nickname: Array.from({ length: int(0, 8) }, () => pick(nickChars)).join(''), teamNumber: int(1, 8), characterNum: int(1, 92) };
+    const o = {
+      nickname: Array.from({ length: int(0, 8) }, () => pick(nickChars)).join(''),
+      teamNumber: int(1, 8),
+      characterNum: int(1, 92)
+    };
     if (rnd() < 0.8) o.rankPoint = int(0, 9000);
-    if (rnd() < 0.5) o.equipment = { 0: int(1, 9e5) };        // 중첩 객체
+    if (rnd() < 0.5) o.equipment = { 0: int(1, 9e5) }; // 중첩 객체
     if (rnd() < 0.5) o.creditSource = { KillChicken: rnd() * 30 };
     return o;
   });
-  const text = JSON.stringify({ code: 200, message: 'Success', userGames: players }, null, rnd() < 0.5 ? 1 : 0).replace(/":/g, rnd() < 0.5 ? '": ' : '":');
+  const text = JSON.stringify({ code: 200, message: 'Success', userGames: players }, null, rnd() < 0.5 ? 1 : 0).replace(
+    /":/g,
+    rnd() < 0.5 ? '": ' : '":'
+  );
   let got;
-  try { got = extractPlayers(text); } catch (e) { fail('extractPlayers 예외', players, e.message); continue; }
-  if (got.length !== players.length) { fail('추출 인원 수', players.length, got.length); continue; }
+  try {
+    got = extractPlayers(text);
+  } catch (e) {
+    fail('extractPlayers 예외', players, e.message);
+    continue;
+  }
+  if (got.length !== players.length) {
+    fail('추출 인원 수', players.length, got.length);
+    continue;
+  }
   players.forEach((pl, k) => {
     const q = got[k];
-    if (q.nickname !== pl.nickname || q.teamNumber !== pl.teamNumber || q.characterNum !== pl.characterNum || (q.rankPoint ?? null) !== (pl.rankPoint ?? null)) fail('추출 값 불일치', pl, q);
+    if (
+      q.nickname !== pl.nickname ||
+      q.teamNumber !== pl.teamNumber ||
+      q.characterNum !== pl.characterNum ||
+      (q.rankPoint ?? null) !== (pl.rankPoint ?? null)
+    )
+      fail('추출 값 불일치', pl, q);
   });
   const me = { nickname: players[0].nickname, teamNumber: players[0].teamNumber };
   const n = attachDetail(Object.assign({}, me), got, c => 'C' + c);
@@ -76,7 +153,11 @@ for (let i = 0; i < N / 3; i++) {
 }
 
 // 3) 분석 함수 (브라우저 전역을 흉내 내서 불러온다)
-const ctx = { window: { ERV_NAMES: { characters: { 22: '루크' }, areas: { 60: '고급 주택가' }, weapons: { 3: '방망이' }, traits: {}, tactical: { 70: '초월' } } } };
+const ctx = {
+  window: {
+    ERV_NAMES: { characters: { 22: '루크' }, areas: { 60: '고급 주택가' }, weapons: { 3: '방망이' }, traits: {}, tactical: { 70: '초월' } }
+  }
+};
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(new URL('../js/analysis.js', import.meta.url), 'utf8') + ';this.Analysis = Analysis;', ctx);
 const A = ctx.Analysis;
@@ -84,9 +165,11 @@ A.setNames(ctx.window.ERV_NAMES);
 const meta = { characters: { 22: { name: 'Luke', ko: '', range: '근접' } }, areas: {} };
 const checkSummary = (s, where) => {
   if (!s.n) return;
-  for (const k of ['winRate', 'top3Rate', 'earlyRate', 'lateReach']) if (s[k] != null && !(s[k] >= 0 && s[k] <= 1)) fail(`${where}.${k} 범위`, s);
+  for (const k of ['winRate', 'top3Rate', 'earlyRate', 'lateReach'])
+    if (s[k] != null && !(s[k] >= 0 && s[k] <= 1)) fail(`${where}.${k} 범위`, s);
   if (s.conv != null && !(s.conv >= 0 && s.conv <= 1)) fail(`${where}.conv 범위`, s);
-  for (const k of ['avgRp', 'avgRank', 'avgRpPure', 'kd', 'dmgPerMin', 'avgSurvive']) if (s[k] != null && !Number.isFinite(s[k])) fail(`${where}.${k} NaN`, s);
+  for (const k of ['avgRp', 'avgRank', 'avgRpPure', 'kd', 'dmgPerMin', 'avgSurvive'])
+    if (s[k] != null && !Number.isFinite(s[k])) fail(`${where}.${k} NaN`, s);
   if (s.avgRank != null && !(s.avgRank >= 1 && s.avgRank <= 24)) fail(`${where}.avgRank 범위`, s.avgRank);
 };
 // 등수를 모르는 경기는 승리·TOP3로 세지 않는다
@@ -94,26 +177,52 @@ const knownRank = g => Number.isInteger(g.gameRank) && g.gameRank >= 1;
 for (let i = 0; i < Math.max(30, N / 50); i++) {
   const raw = Array.from({ length: int(0, 120) }, () => {
     const g = normGame(randRow());
-    if (rnd() < 0.2) Object.assign(g, { v: undefined, killerChar: 'Blair', d1: 1, killers: undefined });   // 옛 형식 경기
+    if (rnd() < 0.2) Object.assign(g, { v: undefined, killerChar: 'Blair', d1: 1, killers: undefined }); // 옛 형식 경기
     if (rnd() < 0.3) g.startDtm = `2026-11-${String(int(1, 19)).padStart(2, '0')} ${String(int(0, 23)).padStart(2, '0')}:00:00`;
     return g;
   });
   try {
     const G = A.enrich(raw, meta, [{ id: 41, start: '2026-10-01 00:00:00', end: '2026-12-31 00:00:00' }]);
     checkSummary(A.summary(G), 'summary');
-    G.forEach(g => { if (!knownRank(g) && (g.win || g.top3)) fail('등수 없는 경기가 TOP3', g.gameRank); });
-    for (const f of ['byCharacter', 'byCharWeapon', 'byCore', 'byTactical', 'byStartArea', 'byRange', 'byWeek', 'byHour', 'byRank', 'byKiller', 'bySessionIndex', 'byTeamGap', 'byLobbyGap', 'masteryCurve', 'survivalBuckets']) {
+    G.forEach(g => {
+      if (!knownRank(g) && (g.win || g.top3)) fail('등수 없는 경기가 TOP3', g.gameRank);
+    });
+    for (const f of [
+      'byCharacter',
+      'byCharWeapon',
+      'byCore',
+      'byTactical',
+      'byStartArea',
+      'byRange',
+      'byWeek',
+      'byHour',
+      'byRank',
+      'byKiller',
+      'bySessionIndex',
+      'byTeamGap',
+      'byLobbyGap',
+      'masteryCurve',
+      'survivalBuckets'
+    ]) {
       const rows = A[f](G);
       rows.forEach(r => checkSummary(r, f));
-      if (['byCharacter', 'byWeek', 'byHour', 'byRank'].includes(f) && rows.reduce((s, r) => s + r.n, 0) !== G.filter(g => f === 'byRank' ? true : true).length && f !== 'byRank') {
+      if (
+        ['byCharacter', 'byWeek', 'byHour', 'byRank'].includes(f) &&
+        rows.reduce((s, r) => s + r.n, 0) !== G.filter(g => (f === 'byRank' ? true : true)).length &&
+        f !== 'byRank'
+      ) {
         const total = rows.reduce((s, r) => s + r.n, 0);
         if (total !== G.length) fail(`${f} 판수 합계`, { total, all: G.length });
       }
     }
-    const be = A.breakEven(G); if (be.firstLoss != null && !(be.firstLoss >= 1 && be.firstLoss <= 8)) fail('breakEven 범위', be.firstLoss);
-    const ss = A.session(G, '2026-11-19'); if (ss.games.some(g => g.day !== '2026-11-19')) fail('session 날짜', ss.games.length);
+    const be = A.breakEven(G);
+    if (be.firstLoss != null && !(be.firstLoss >= 1 && be.firstLoss <= 8)) fail('breakEven 범위', be.firstLoss);
+    const ss = A.session(G, '2026-11-19');
+    if (ss.games.some(g => g.day !== '2026-11-19')) fail('session 날짜', ss.games.length);
     A.recentVsPrev(G);
-  } catch (e) { fail('분석 예외', raw.slice(0, 2), e.stack.split('\n').slice(0, 3).join(' | ')); }
+  } catch (e) {
+    fail('분석 예외', raw.slice(0, 2), e.stack.split('\n').slice(0, 3).join(' | '));
+  }
 }
 
 // ---- 진단(insight.js): 일부러 심은 약점(새벽 판 −40)을 1순위로 찾고, 계산이 맞아떨어지는지
@@ -121,9 +230,23 @@ vm.runInContext(fs.readFileSync(new URL('../js/insight.js', import.meta.url), 'u
 const I = ctx.Insight;
 // 한국어 조사
 {
-  const cases = [['미스릴', '은는', '미스릴은'], ['다이아몬드', '은는', '다이아몬드는'], ['플래티넘', '은는', '플래티넘은'], ['현우', '으로로', '현우로'], ['에스텔', '으로로', '에스텔로'], ['일레븐', '으로로', '일레븐으로'],
-    ['에스텔 (도끼)', '으로로', '에스텔 (도끼)로'], ['근거리', '이가', '근거리가'], ['원거리 딜러', '을를', '원거리 딜러를'], ['3', '을를', '3을'], ['Bob', '이가', 'Bob이(가)']];
-  cases.forEach(([w, p, want]) => { const got = I.josa(w, p); if (got !== want) fail('조사', { w, p, got, want }); });
+  const cases = [
+    ['미스릴', '은는', '미스릴은'],
+    ['다이아몬드', '은는', '다이아몬드는'],
+    ['플래티넘', '은는', '플래티넘은'],
+    ['현우', '으로로', '현우로'],
+    ['에스텔', '으로로', '에스텔로'],
+    ['일레븐', '으로로', '일레븐으로'],
+    ['에스텔 (도끼)', '으로로', '에스텔 (도끼)로'],
+    ['근거리', '이가', '근거리가'],
+    ['원거리 딜러', '을를', '원거리 딜러를'],
+    ['3', '을를', '3을'],
+    ['Bob', '이가', 'Bob이(가)']
+  ];
+  cases.forEach(([w, p, want]) => {
+    const got = I.josa(w, p);
+    if (got !== want) fail('조사', { w, p, got, want });
+  });
 }
 // 다중 비교: 아무 약점도 심지 않은 무작위 기록에서는 '확실'이 거의 나오지 않아야 한다 (전체 10% 문턱 → 40번 중 많아야 몇 번)
 {
@@ -131,9 +254,26 @@ const I = ctx.Insight;
   for (let rep = 0; rep < 40; rep++) {
     const G = [];
     for (let i = 0; i < 300; i++) {
-      const rank = int(1, 8), rp = I.BENCH.tiers.diamond.rankNet[rank - 1] + int(-20, 20);
-      G.push({ gameId: i, day: `2026-11-${String(1 + (i % 25)).padStart(2, '0')}`, hour: int(0, 23), gameRank: rank, rpChange: rp, rpGain: rp + 49, entryCost: -49, kills: int(0, 8), assists: int(0, 8), teamElim: int(0, 5),
-        startAreaName: pick(['항구', '학교', '숲', '공장', '성당', '호텔']), charName: pick(['아야', '재키', '나딘', '현우']), characterNum: 1, early: rnd() < 0.1, top3: rank <= 3, win: rank === 1 });
+      const rank = int(1, 8),
+        rp = I.BENCH.tiers.diamond.rankNet[rank - 1] + int(-20, 20);
+      G.push({
+        gameId: i,
+        day: `2026-11-${String(1 + (i % 25)).padStart(2, '0')}`,
+        hour: int(0, 23),
+        gameRank: rank,
+        rpChange: rp,
+        rpGain: rp + 49,
+        entryCost: -49,
+        kills: int(0, 8),
+        assists: int(0, 8),
+        teamElim: int(0, 5),
+        startAreaName: pick(['항구', '학교', '숲', '공장', '성당', '호텔']),
+        charName: pick(['아야', '재키', '나딘', '현우']),
+        characterNum: 1,
+        early: rnd() < 0.1,
+        top3: rank <= 3,
+        win: rank === 1
+      });
     }
     const d = I.diagnose(G);
     if (d.losses.concat(d.strengths).some(r => r.sure)) falseSure++;
@@ -144,60 +284,179 @@ for (let rep = 0; rep < 20; rep++) {
   try {
     const G = [];
     for (let i = 0; i < 200; i++) {
-      const hour = int(0, 23), late = hour >= 1 && hour < 6, rank = int(1, 8);
+      const hour = int(0, 23),
+        late = hour >= 1 && hour < 6,
+        rank = int(1, 8);
       const rp = I.BENCH.tiers.diamond.rankNet[rank - 1] + (late ? -40 : 0) + int(-15, 15);
-      G.push({ gameId: i, day: `2026-11-${String(1 + (i % 25)).padStart(2, '0')}`, hour, gameRank: rank, rpChange: rp, rpGain: rp + 49, entryCost: -49, kills: int(0, 8), assists: int(0, 8), teamElim: int(0, 5),
-        startAreaName: pick(['항구', '학교', '숲', '공장']), charName: pick(['아야', '재키', '나딘']), characterNum: 1, early: rnd() < 0.1, top3: rank <= 3, win: rank === 1 });
+      G.push({
+        gameId: i,
+        day: `2026-11-${String(1 + (i % 25)).padStart(2, '0')}`,
+        hour,
+        gameRank: rank,
+        rpChange: rp,
+        rpGain: rp + 49,
+        entryCost: -49,
+        kills: int(0, 8),
+        assists: int(0, 8),
+        teamElim: int(0, 5),
+        startAreaName: pick(['항구', '학교', '숲', '공장']),
+        charName: pick(['아야', '재키', '나딘']),
+        characterNum: 1,
+        early: rnd() < 0.1,
+        top3: rank <= 3,
+        win: rank === 1
+      });
     }
     const d = I.diagnose(G);
     const lateShare = G.filter(g => g.hour >= 1 && g.hour < 6).length / G.length;
-    if (lateShare > 0.12 && (!d.losses.length || d.losses[0].key !== 'late')) fail('진단: 심은 약점을 1순위로 못 찾음', d.losses.map(x => x.key));
-    d.losses.concat(d.strengths).forEach(r => { if (!(r.impact >= 0) || r.n < 10) fail('진단 값 범위', { key: r.key, impact: r.impact, n: r.n }); });
+    if (lateShare > 0.12 && (!d.losses.length || d.losses[0].key !== 'late'))
+      fail(
+        '진단: 심은 약점을 1순위로 못 찾음',
+        d.losses.map(x => x.key)
+      );
+    d.losses.concat(d.strengths).forEach(r => {
+      if (!(r.impact >= 0) || r.n < 10) fail('진단 값 범위', { key: r.key, impact: r.impact, n: r.n });
+    });
     const e = I.explain(G[0]);
     if (Math.abs(e.rank + e.combat + (e.elim || 0) + (e.lobby || 0) + e.other - e.inGame) > 1e-9) fail('판 해설 합계', e);
     // 로비 보정: 팀·로비 평균을 알면 나눠서 보이고, 합계는 그대로. 강한 팀일수록 깎인다
-    const eL = I.explain(Object.assign({}, G[0], { teamAvgRp: 7600, lobbyAvgRp: 7200 })), eW = I.explain(Object.assign({}, G[0], { teamAvgRp: 6800, lobbyAvgRp: 7200 }));
-    if (eL.lobby == null || Math.abs(eL.rank + eL.combat + (eL.elim || 0) + eL.lobby + eL.other - eL.inGame) > 1e-9) fail('판 해설 합계(로비 보정)', eL);
+    const eL = I.explain(Object.assign({}, G[0], { teamAvgRp: 7600, lobbyAvgRp: 7200 })),
+      eW = I.explain(Object.assign({}, G[0], { teamAvgRp: 6800, lobbyAvgRp: 7200 }));
+    if (eL.lobby == null || Math.abs(eL.rank + eL.combat + (eL.elim || 0) + eL.lobby + eL.other - eL.inGame) > 1e-9)
+      fail('판 해설 합계(로비 보정)', eL);
     if (!(eL.lobby < 0 && eW.lobby > 0)) fail('로비 보정 방향', [eL.lobby, eW.lobby]);
     const p = I.reshape(I.rankDist(G), 0.2, 0.25, 0.2);
     if (Math.abs(p.reduce((a, b) => a + b, 0) - 1) > 1e-9) fail('계산기 비율 합 1 아님', p);
-    const gr = I.grade('avgRank', 3.5, 200); if (!gr || gr.level !== 4) fail('등급: 평균 3.5등은 매우 좋음', gr);
+    const gr = I.grade('avgRank', 3.5, 200);
+    if (!gr || gr.level !== 4) fail('등급: 평균 3.5등은 매우 좋음', gr);
     // 전투 등급: 티어 평균 대비. 데스는 적을수록 좋음
     const tc = I.tierCombat('다이아몬드');
     const lv = (m, v) => (I.grade(m, v, 300, { base: tc[m] }) || {}).level;
-    if (lv('ka', tc.ka * 1.25) !== 4 || lv('ka', tc.ka) !== 2 || lv('ka', tc.ka * 0.75) !== 0) fail('등급: 킬+어시 ±25%', [lv('ka', tc.ka * 1.25), lv('ka', tc.ka), lv('ka', tc.ka * 0.75)]);
-    if (lv('deaths', tc.deaths * 0.75) !== 4 || lv('deaths', tc.deaths * 1.25) !== 0) fail('등급: 데스는 적을수록 좋음', [lv('deaths', tc.deaths * 0.75), lv('deaths', tc.deaths * 1.25)]);
-    if (lv('kp', tc.kp + 0.1) !== 4 || lv('kp', tc.kp - 0.05) !== 1) fail('등급: 킬 관여율 %p', [lv('kp', tc.kp + 0.1), lv('kp', tc.kp - 0.05)]);
+    if (lv('ka', tc.ka * 1.25) !== 4 || lv('ka', tc.ka) !== 2 || lv('ka', tc.ka * 0.75) !== 0)
+      fail('등급: 킬+어시 ±25%', [lv('ka', tc.ka * 1.25), lv('ka', tc.ka), lv('ka', tc.ka * 0.75)]);
+    if (lv('deaths', tc.deaths * 0.75) !== 4 || lv('deaths', tc.deaths * 1.25) !== 0)
+      fail('등급: 데스는 적을수록 좋음', [lv('deaths', tc.deaths * 0.75), lv('deaths', tc.deaths * 1.25)]);
+    if (lv('kp', tc.kp + 0.1) !== 4 || lv('kp', tc.kp - 0.05) !== 1)
+      fail('등급: 킬 관여율 %p', [lv('kp', tc.kp + 0.1), lv('kp', tc.kp - 0.05)]);
     if (I.grade('kda', 3, 5, { base: tc.kda }) !== null) fail('등급: 10판 미만은 판정 안 함');
-    if (lv('dpm', tc.dpm * 1.25) !== 4 || lv('dpm', tc.dpm * 0.85) !== 1) fail('등급: 분당 딜', [lv('dpm', tc.dpm * 1.25), lv('dpm', tc.dpm * 0.85)]);
+    if (lv('dpm', tc.dpm * 1.25) !== 4 || lv('dpm', tc.dpm * 0.85) !== 1)
+      fail('등급: 분당 딜', [lv('dpm', tc.dpm * 1.25), lv('dpm', tc.dpm * 0.85)]);
     if (I.grade('top3Rate', 0.4, 5) !== null) fail('등급: 10판 미만은 판정 안 함');
-  } catch (e) { fail('진단 예외', null, e.stack.split('\n').slice(0, 3).join(' | ')); }
+  } catch (e) {
+    fail('진단 예외', null, e.stack.split('\n').slice(0, 3).join(' | '));
+  }
 }
 
 // ---- 실험체 가이드 맞춤 지침(charguide.js): 일부러 만든 상황에서 맞는 지침이 나오는지
 vm.runInContext(fs.readFileSync(new URL('../js/charguide.js', import.meta.url), 'utf8') + ';this.CharGuide = CharGuide;', ctx);
 const CG = ctx.CharGuide;
 {
-  const bench = { high: { n: 200, ka: 8, kda: 2.5, dpm: 900, vision: 24, trade: 1.0, deaths: 3, early: 0.08, avgRank: 4.2, win: 0.13, rpIn: 65 } };
-  const c = { n: 800, arch: 'carry', bench, drivers: [{ key: 'dpm:toKA', r: 0.55 }, { key: 'trade:toRank', r: 0.36 }, { key: 'd1:toRank', r: -0.1 }, { key: 'k1:toRank', r: 0.02 }],
-    cores: [{ code: 1, n: 500, share: 0.6, avgRank: 4.4, rankDiff: 0.4, sure: 2 }, { code: 2, n: 300, share: 0.4, avgRank: 3.9, rankDiff: -0.5, sure: 2 }], weapons: [], tactical: [], areas: [] };
-  const game = (o) => Object.assign({ gameRank: 4, kills: 4, assists: 4, deaths: 3, surviveMin: 18, dmgDealt: 16200, dmgTaken: 16000, vision: 24, early: false, core: 1, mode: 3 }, o);
+  const bench = {
+    high: { n: 200, ka: 8, kda: 2.5, dpm: 900, vision: 24, trade: 1.0, deaths: 3, early: 0.08, avgRank: 4.2, win: 0.13, rpIn: 65 }
+  };
+  const c = {
+    n: 800,
+    arch: 'carry',
+    bench,
+    drivers: [
+      { key: 'dpm:toKA', r: 0.55 },
+      { key: 'trade:toRank', r: 0.36 },
+      { key: 'd1:toRank', r: -0.1 },
+      { key: 'k1:toRank', r: 0.02 }
+    ],
+    cores: [
+      { code: 1, n: 500, share: 0.6, avgRank: 4.4, rankDiff: 0.4, sure: 2 },
+      { code: 2, n: 300, share: 0.4, avgRank: 3.9, rankDiff: -0.5, sure: 2 }
+    ],
+    weapons: [],
+    tactical: [],
+    areas: []
+  };
+  const game = o =>
+    Object.assign(
+      {
+        gameRank: 4,
+        kills: 4,
+        assists: 4,
+        deaths: 3,
+        surviveMin: 18,
+        dmgDealt: 16200,
+        dmgTaken: 16000,
+        vision: 24,
+        early: false,
+        core: 1,
+        mode: 3
+      },
+      o
+    );
   const names = () => null;
   // 초반 탈락 많음 + 분당 딜 낮음 + 나쁜 코어 주로 씀 + 좋은 코어 안 씀
   const bad = Array.from({ length: 30 }, (_, i) => game({ early: i < 9, dmgDealt: 9000 }));
-  const t = CG.tips(c, bad, 6000, names).tips.map(x => x.title).join(' / ');
-  ['초반 탈락', '분당 딜', '코어 특성 추천: 특성 2', '코어 특성 점검: 특성 1'].forEach(w => { if (!t.includes(w)) fail('가이드: 지침 빠짐 ' + w, t); });
+  const t = CG.tips(c, bad, 6000, names)
+    .tips.map(x => x.title)
+    .join(' / ');
+  ['초반 탈락', '분당 딜', '코어 특성 추천: 특성 2', '코어 특성 점검: 특성 1'].forEach(w => {
+    if (!t.includes(w)) fail('가이드: 지침 빠짐 ' + w, t);
+  });
   // 잘하는 사람은 경고 없이 "나은 것"
   const good = Array.from({ length: 30 }, () => game({ kills: 7, assists: 5, dmgDealt: 22000, core: 2 }));
   const r = CG.tips(c, good, 6000, names).tips;
-  if (r.some(x => x.level === 'warn') || !r.some(x => x.level === 'good')) fail('가이드: 잘하는 경우', r.map(x => x.title));
+  if (r.some(x => x.level === 'warn') || !r.some(x => x.level === 'good'))
+    fail(
+      '가이드: 잘하는 경우',
+      r.map(x => x.title)
+    );
   // 판수가 적으면 비교하지 않음
   if (CG.tips(c, bad.slice(0, 3), 6000, names).tips[0].level !== 'info') fail('가이드: 5판 미만');
   // 플레이 리포트: 초반에 자주 죽고 교환비가 낮은 사람 → 스타일·할 일에 그게 나오고, 음전 결론
-  const st = (o) => Object.assign({ dpm: 900, kpm: 0.4, k1: 0.4, d1: 0.5, killShare: 0.37, mpm: 4000, vpm: 1.2, kp: 0.75, early: 0.1, mins: 18, trade: 1.4, rankPts: 21, killPts: 6.5, astPts: 11, elimPts: 23, entry: -50, net: 11, n: 500 }, o);
-  c.play = { high: { all: st({}), plus: st({ d1: 0.4, trade: 1.6, kpm: 0.47 }), minus: st({ d1: 0.6, trade: 1.2, kpm: 0.33 }), plusRate: 0.44,
-    sd: { dpm: 360, kpm: 0.2, k1: 0.65, d1: 0.6, killShare: 0.23, mpm: 1300, vpm: 0.5, kp: 0.2, early: 0.3, mins: 6, trade: 0.46 } } };
-  const weak = Array.from({ length: 30 }, (_, i) => game({ d1: 1, k1: 0, dmgDealt: 9000, dmgTaken: 14000, kills: 2, assists: 3, gameRank: 6, rpChange: -40, entryCost: -50, teamElim: 2, monsterDmg: 70000 }));
+  const st = o =>
+    Object.assign(
+      {
+        dpm: 900,
+        kpm: 0.4,
+        k1: 0.4,
+        d1: 0.5,
+        killShare: 0.37,
+        mpm: 4000,
+        vpm: 1.2,
+        kp: 0.75,
+        early: 0.1,
+        mins: 18,
+        trade: 1.4,
+        rankPts: 21,
+        killPts: 6.5,
+        astPts: 11,
+        elimPts: 23,
+        entry: -50,
+        net: 11,
+        n: 500
+      },
+      o
+    );
+  c.play = {
+    high: {
+      all: st({}),
+      plus: st({ d1: 0.4, trade: 1.6, kpm: 0.47 }),
+      minus: st({ d1: 0.6, trade: 1.2, kpm: 0.33 }),
+      plusRate: 0.44,
+      sd: { dpm: 360, kpm: 0.2, k1: 0.65, d1: 0.6, killShare: 0.23, mpm: 1300, vpm: 0.5, kp: 0.2, early: 0.3, mins: 6, trade: 0.46 }
+    }
+  };
+  const weak = Array.from({ length: 30 }, (_, i) =>
+    game({
+      d1: 1,
+      k1: 0,
+      dmgDealt: 9000,
+      dmgTaken: 14000,
+      kills: 2,
+      assists: 3,
+      gameRank: 6,
+      rpChange: -40,
+      entryCost: -50,
+      teamElim: 2,
+      monsterDmg: 70000
+    })
+  );
   const rep = CG.report(c, weak, 6000, '가');
   if (!rep.verdict || rep.verdict.net >= 0) fail('리포트: 음전 결론', rep.verdict);
   const sk = (rep.style || []).map(x => x.k);

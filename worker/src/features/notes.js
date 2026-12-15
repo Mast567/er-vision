@@ -14,12 +14,31 @@ function noteObj(p) {
   return n;
 }
 // 노트를 고쳐 써도 공유 링크(share_id)는 유지한다
-const noteStmt = (ctx, n) => ctx.db.prepare('INSERT INTO u_notes (user_id, game_id, json, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, game_id) DO UPDATE SET json = excluded.json, updated_at = excluded.updated_at').bind(ctx.user.id, n.gameId, JSON.stringify(n), Date.now());
-const reportStmt = (ctx, r) => ctx.db.prepare('INSERT INTO u_reports (user_id, date, scope, body, next) VALUES (?, ?, ?, ?, ?)').bind(ctx.user.id, r.date || today(), r.scope || '', r.body || '', r.next || '');
+const noteStmt = (ctx, n) =>
+  ctx.db
+    .prepare(
+      'INSERT INTO u_notes (user_id, game_id, json, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, game_id) DO UPDATE SET json = excluded.json, updated_at = excluded.updated_at'
+    )
+    .bind(ctx.user.id, n.gameId, JSON.stringify(n), Date.now());
+const reportStmt = (ctx, r) =>
+  ctx.db
+    .prepare('INSERT INTO u_reports (user_id, date, scope, body, next) VALUES (?, ?, ?, ?, ?)')
+    .bind(ctx.user.id, r.date || today(), r.scope || '', r.body || '', r.next || '');
 
-ext.actions.saveNote = async (ctx, p) => { const n = noteObj(p); if (!n.gameId) throw new Error('gameId가 필요합니다.'); await noteStmt(ctx, n).run(); return { gameId: n.gameId }; };
-ext.actions.deleteNote = async (ctx, p) => { const r = await ctx.db.prepare('DELETE FROM u_notes WHERE user_id = ? AND game_id = ?').bind(ctx.user.id, Number(p.gameId)).run(); return { deleted: r.meta.changes > 0 }; };
-ext.actions.saveReport = async (ctx, p) => { await reportStmt(ctx, p).run(); return { saved: true }; };
+ext.actions.saveNote = async (ctx, p) => {
+  const n = noteObj(p);
+  if (!n.gameId) throw new Error('gameId가 필요합니다.');
+  await noteStmt(ctx, n).run();
+  return { gameId: n.gameId };
+};
+ext.actions.deleteNote = async (ctx, p) => {
+  const r = await ctx.db.prepare('DELETE FROM u_notes WHERE user_id = ? AND game_id = ?').bind(ctx.user.id, Number(p.gameId)).run();
+  return { deleted: r.meta.changes > 0 };
+};
+ext.actions.saveReport = async (ctx, p) => {
+  await reportStmt(ctx, p).run();
+  return { saved: true };
+};
 ext.actions.shareNote = async (ctx, p) => {
   const gameId = Number(p.gameId);
   const row = await ctx.db.prepare('SELECT share_id FROM u_notes WHERE user_id = ? AND game_id = ?').bind(ctx.user.id, gameId).first();
@@ -29,7 +48,10 @@ ext.actions.shareNote = async (ctx, p) => {
   await ctx.db.prepare('UPDATE u_notes SET share_id = ? WHERE user_id = ? AND game_id = ?').bind(id, ctx.user.id, gameId).run();
   return { gameId, id };
 };
-ext.actions.unshareNote = async (ctx, p) => { await ctx.db.prepare('UPDATE u_notes SET share_id = NULL WHERE user_id = ? AND game_id = ?').bind(ctx.user.id, Number(p.gameId)).run(); return { gameId: Number(p.gameId) }; };
+ext.actions.unshareNote = async (ctx, p) => {
+  await ctx.db.prepare('UPDATE u_notes SET share_id = NULL WHERE user_id = ? AND game_id = ?').bind(ctx.user.id, Number(p.gameId)).run();
+  return { gameId: Number(p.gameId) };
+};
 
 // 로그인 없이 공유 링크로 보는 노트. 닉네임과 계정 정보는 내보내지 않는다.
 ext.publicActions.shared = async (ctx, p) => {
@@ -39,8 +61,11 @@ ext.publicActions.shared = async (ctx, p) => {
   if (!n) throw new Error('공유가 꺼졌거나 없는 링크입니다.');
   const g = await ctx.db.prepare('SELECT json FROM u_games WHERE user_id = ? AND game_id = ?').bind(n.user_id, n.game_id).first();
   let game = null;
-  if (g) { game = JSON.parse(g.json); delete game.nickname; }
-  return okRaw('{"note":' + n.json + ',"game":' + JSON.stringify(game) + ',"meta":' + await metaRaw(ctx) + '}');
+  if (g) {
+    game = JSON.parse(g.json);
+    delete game.nickname;
+  }
+  return okRaw('{"note":' + n.json + ',"game":' + JSON.stringify(game) + ',"meta":' + (await metaRaw(ctx)) + '}');
 };
 
 ext.bootstrap.push(async ctx => {
@@ -54,4 +79,5 @@ ext.bootstrap.push(async ctx => {
 });
 
 ext.importers.notes = (ctx, items) => items.filter(n => n && n.gameId).map(n => noteStmt(ctx, noteObj(n)));
-ext.importers.reports = (ctx, items) => [ctx.db.prepare('DELETE FROM u_reports WHERE user_id = ?').bind(ctx.user.id)].concat(items.map(r => reportStmt(ctx, r)));
+ext.importers.reports = (ctx, items) =>
+  [ctx.db.prepare('DELETE FROM u_reports WHERE user_id = ?').bind(ctx.user.id)].concat(items.map(r => reportStmt(ctx, r)));

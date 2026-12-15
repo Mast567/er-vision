@@ -6,7 +6,9 @@ ext.onOwnerGameDetail.push((ctx, n, players) => {
     .filter(p => p.teamNumber === n.teamNumber && p.nickname !== n.nickname)
     .slice(0, 3)
     .map(p => ({ nick: p.nickname, char: ctx.charName(p.characterNum), rp: typeof p.rankPoint === 'number' ? p.rankPoint : null }));
-  return ctx.db.prepare('INSERT OR REPLACE INTO u_teammates (user_id, game_id, json) VALUES (?, ?, ?)').bind(ctx.user.id, n.gameId, JSON.stringify(mates));
+  return ctx.db
+    .prepare('INSERT OR REPLACE INTO u_teammates (user_id, game_id, json) VALUES (?, ?, ?)')
+    .bind(ctx.user.id, n.gameId, JSON.stringify(mates));
 });
 
 ext.bootstrap.push(async ctx => {
@@ -14,5 +16,9 @@ ext.bootstrap.push(async ctx => {
   return { teammates: '[' + rows.map(r => '{"gameId":' + r.game_id + ',"mates":' + r.json + '}').join(',') + ']' };
 });
 
-ext.importers.teammates = (ctx, items) => items.map(t =>
-  ctx.db.prepare('INSERT OR REPLACE INTO u_teammates (user_id, game_id, json) VALUES (?, ?, ?)').bind(ctx.user.id, Number(t.gameId), JSON.stringify(t.mates || [])));
+ext.importers.teammates = (ctx, items) =>
+  items.map(t =>
+    ctx.db
+      .prepare('INSERT OR REPLACE INTO u_teammates (user_id, game_id, json) VALUES (?, ?, ?)')
+      .bind(ctx.user.id, Number(t.gameId), JSON.stringify(t.mates || []))
+  );

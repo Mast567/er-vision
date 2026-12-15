@@ -3,15 +3,44 @@
 import { execFileSync } from 'node:child_process';
 import { normGame, listPatch } from '../worker/src/er-api.js';
 const N = Number(process.argv[2] || 500);
-let seed = 99; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+let seed = 99;
+const rnd = () => {
+  seed = (seed * 1103515245 + 12345) % 2147483648;
+  return seed / 2147483648;
+};
 const int = (a, b) => a + Math.floor(rnd() * (b - a + 1));
-const row = id => ({ gameId: id, matchingMode: [2, 3, 6][int(0, 2)], seasonId: 41, startDtm: '2026-11-12T19:29:31.031+0900', characterNum: int(1, 90), gameRank: int(1, 8),
-  playTime: int(0, 1800), mmrBefore: rnd() < 0.8 ? int(0, 9000) : undefined, mmrAfter: rnd() < 0.8 ? int(0, 9000) : undefined, bestWeapon: rnd() < 0.7 ? int(1, 25) : undefined,
-  deathDetails: rnd() < 0.7 ? JSON.stringify({ [int(1, 90)]: int(1, 3) }) : undefined, deathsPhaseOne: int(0, 3), traitFirstSub: [int(1, 9)], mmrGainInGame: int(0, 99), mmrLossEntryCost: -int(0, 80) });
+const row = id => ({
+  gameId: id,
+  matchingMode: [2, 3, 6][int(0, 2)],
+  seasonId: 41,
+  startDtm: '2026-11-12T19:29:31.031+0900',
+  characterNum: int(1, 90),
+  gameRank: int(1, 8),
+  playTime: int(0, 1800),
+  mmrBefore: rnd() < 0.8 ? int(0, 9000) : undefined,
+  mmrAfter: rnd() < 0.8 ? int(0, 9000) : undefined,
+  bestWeapon: rnd() < 0.7 ? int(1, 25) : undefined,
+  deathDetails: rnd() < 0.7 ? JSON.stringify({ [int(1, 90)]: int(1, 3) }) : undefined,
+  deathsPhaseOne: int(0, 3),
+  traitFirstSub: [int(1, 9)],
+  mmrGainInGame: int(0, 99),
+  mmrLossEntryCost: -int(0, 80)
+});
 const cases = [];
 for (let i = 0; i < N; i++) {
   const id = int(1, 9e7);
-  const old = Object.assign(normGame(row(id)), { mate1: 'M' + i, mate2: '', mate3: 'Z', teamAvgRp: int(0, 9000), lobbyAvgRp: int(0, 9000), killerChar: 'Blair', deathArea: 5, causeOfDeath: 'x', gambitRp: 3, d1: 2 });
+  const old = Object.assign(normGame(row(id)), {
+    mate1: 'M' + i,
+    mate2: '',
+    mate3: 'Z',
+    teamAvgRp: int(0, 9000),
+    lobbyAvgRp: int(0, 9000),
+    killerChar: 'Blair',
+    deathArea: 5,
+    causeOfDeath: 'x',
+    gambitRp: 3,
+    d1: 2
+  });
   if (rnd() < 0.3) delete old.v;
   const fresh = row(id);
   cases.push({ old: JSON.stringify(old), patch: listPatch(fresh), expect: normGame(fresh) });

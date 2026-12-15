@@ -7,7 +7,7 @@ on:
     branches: [main]
     paths: ['tools/build_names.py']
   schedule:
-    - cron: '17 19 * * 2'   # 매주 수요일 04:17 (KST)
+    - cron: '17 19 * * 2' # 매주 수요일 04:17 (KST)
   workflow_dispatch:
 
 permissions:
@@ -22,7 +22,7 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      WRANGLER_SEND_METRICS: "false"
+      WRANGLER_SEND_METRICS: 'false'
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
