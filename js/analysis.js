@@ -1,4 +1,5 @@
 /* 경기 배열 → 지표. 내 경기와 조회한 닉네임 경기가 같은 모양이라 함수를 공유한다. */
+/* exported Analysis */
 const Analysis = (() => {
   const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
   const pct = (n, d) => d ? n / d : null;

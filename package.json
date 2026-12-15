@@ -1,0 +1,16 @@
+{
+  "name": "er-vision-dev",
+  "private": true,
+  "description": "개발 도구(린터·포매터)만 담는다. 사이트는 이 파일 없이 그대로 동작한다.",
+  "scripts": {
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "globals": "17.15.0",
+    "prettier": "3.10.3"
+  }
+}

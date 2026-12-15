@@ -1,0 +1,11 @@
+# 포매터가 건드리지 않는 것: 남의 코드, 분석·옛 코드, 자료 파일, 문서(표 정렬이 바뀌지 않게)
+js/vendor/
+apps-script/
+research/
+data/
+img/
+docs/
+*.md
+*.html
+**/package-lock.json
+worker/.wrangler/

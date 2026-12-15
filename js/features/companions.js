@@ -130,7 +130,7 @@
     function detail() {
       right.innerHTML = '';
       if (!selected) { right.appendChild(el('div', { class: 'card empty' }, '왼쪽에서 트리오나 사람을 고르면 함께했을 때의 기록이 나옵니다.')); return; }
-      const g = selected, st = g.stats;
+      const g = selected;
       right.appendChild(el('div', { class: 'card' }, [
         el('h2', {}, g.key + (g.type === 'trio' ? (isCobalt() ? ' (팀)' : ' (트리오)') : '')),
         g.n >= MIN_GAMES ? el('div', { class: 'row', style: 'margin:6px 0 10px' }, (g.titles || []).map(t => el('div', { class: 'card', style: 'padding:10px 14px;background:var(--sf2)' }, [el('div', { style: 'font-weight:700;font-size:16px' }, (t.first ? '🏅 ' : '') + t.name), el('div', { class: 'mu small' }, t.desc + (t.first ? '' : ' (내 조합들 중 상위권)'))]))) : el('p', { class: 'mu' }, `아직 ${g.n}판. 칭호는 ${MIN_GAMES}판부터 생깁니다. 같이 ${MIN_GAMES - g.n}판 더 해봐야 압니다.`),

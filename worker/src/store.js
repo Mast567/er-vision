@@ -143,7 +143,7 @@ export async function lookupUid(ctx, nickname) {
   if (cached) return cached;
   let res;
   try { res = await ctx.api.get('/v1/user/nickname?query=' + encodeURIComponent(nickname)); }
-  catch (e) { if (e.apiCode === 404 || e.status === 404) throw new Error('닉네임을 찾지 못했습니다: ' + nickname); throw e; }
+  catch (e) { if (e.apiCode === 404 || e.status === 404) throw new Error('닉네임을 찾지 못했습니다: ' + nickname, { cause: e }); throw e; }
   const uid = res.user && res.user.userId;
   if (!uid) throw new Error('닉네임을 찾지 못했습니다: ' + nickname);
   await kvPut(ctx, 'uid:' + nickname, uid, 21600);

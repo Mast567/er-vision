@@ -170,4 +170,5 @@ const CharGuide = (() => {
   const fmtR = r => r == null ? '-' : (r > 0 ? '+' : '') + r.toFixed(2);
   return { load, OFFICIAL, RANGE, entryFor, profileLabel, DRIVER, DIM, bandOf, benchFor, mine, tips, report, fmtR, get data() { return data; } };
 })();
+/* global module */
 if (typeof module !== 'undefined') module.exports = CharGuide;

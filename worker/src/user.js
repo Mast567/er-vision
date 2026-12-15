@@ -32,7 +32,7 @@ export async function deleteAccount(ctx, u) {
 export async function importData(ctx, u, kind, items, opts = {}) {
   if (!Array.isArray(items)) throw new Error('items가 배열이 아닙니다.');
   const db = ctx.db;
-  let stmts = [];
+  let stmts;
   if (kind === 'owner') {
     const o = items[0] || {};
     const ms = o.lastFetch ? Date.parse(String(o.lastFetch).replace(' ', 'T') + (String(o.lastFetch).length <= 16 ? ':00+09:00' : '')) : 0;

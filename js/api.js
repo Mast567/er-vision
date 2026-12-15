@@ -1,9 +1,10 @@
 /* 데이터 창구(Cloudflare Worker) 호출. 서버 주소와 로그인 세션은 이 브라우저에만 저장된다. */
+/* exported API */
 const API = (() => {
   const KEY_URL = 'ervision.apiUrl', KEY_OVERRIDE = 'ervision.apiOverride', KEY_SESSION = 'ervision.session';
   const ls = {
     get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
-    set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
+    set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { /* 사생활 보호 모드 등에서 저장이 막혀도 계속 */ } }
   };
   const defaultUrl = () => (window.ERV_CONFIG && window.ERV_CONFIG.apiUrl) || '';
   const store = {
@@ -23,7 +24,7 @@ const API = (() => {
     let j;
     try { j = JSON.parse(text); } catch (e) {
       const code = (text.match(/error code:?\s*(\d{4})/i) || [])[1];
-      throw new Error(`서버 응답 오류 (HTTP ${r.status}${code ? ', 코드 ' + code : ''})` + (code === '1102' ? ' · 서버 처리 한도 초과, 잠시 뒤 다시 시도하세요' : ''));
+      throw new Error(`서버 응답 오류 (HTTP ${r.status}${code ? ', 코드 ' + code : ''})` + (code === '1102' ? ' · 서버 처리 한도 초과, 잠시 뒤 다시 시도하세요' : ''), { cause: e });
     }
     if (!j.ok) { if (j.needLogin) { store.session = ''; throw new NeedLogin(j.error); } throw new Error(j.error || '요청 실패'); }
     return j.data;
