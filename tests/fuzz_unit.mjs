@@ -248,53 +248,6 @@ const I = ctx.Insight;
     if (got !== want) fail('조사', { w, p, got, want });
   });
 }
-// 플레이 한 줄: 심은 약점은 찾고, 평균대로 한 기록에서는 거의 아무것도 내지 않아야 한다
-{
-  const tc = I.BENCH.combat.diamond,
-    tb = I.BENCH.tiers.diamond;
-  const game = (i, o = {}) => {
-    const surviveMin = 8 + rnd() * 16;
-    const ka = Math.max(0, Math.round(tc.ka * (o.kaMul || 1) + (rnd() - 0.5) * 8));
-    return {
-      gameId: i,
-      startDtm: '2026-11-01 10:' + String(i % 60).padStart(2, '0'),
-      early: rnd() < (o.early ?? tb.early) ? 1 : 0,
-      kills: Math.floor(ka / 2),
-      assists: ka - Math.floor(ka / 2),
-      deaths: int(1, 5),
-      surviveMin,
-      dmgDealt: Math.round(tc.dpm * (o.dpmMul || 1) * surviveMin * (0.6 + rnd() * 0.8))
-    };
-  };
-  const run = (o, n = 30) =>
-    I.habit(
-      Array.from({ length: n }, (_, i) => game(i, o)),
-      '다이아몬드'
-    );
-  if (
-    I.habit(
-      Array.from({ length: 19 }, (_, i) => game(i, { early: 0.6 })),
-      '다이아몬드'
-    ) !== null
-  )
-    fail('플레이 한 줄: 20판 미만', {});
-  let hit = { early: 0, ka: 0, dpm: 0 },
-    noise = 0;
-  for (let rep = 0; rep < 40; rep++) {
-    const e = run({ early: 0.5 });
-    if (e && e.key === 'early') hit.early++;
-    const k = run({ kaMul: 0.55 });
-    if (k && k.key === 'ka') hit.ka++;
-    const d = run({ dpmMul: 0.6 });
-    if (d && d.key === 'dpm') hit.dpm++;
-    const r = run({ early: 0.5 });
-    if (r && (r.recent.length !== 10 || r.kept !== r.recent.filter(x => x.ok).length)) fail('플레이 한 줄: 최근 10판', r);
-  }
-  if (hit.early < 32 || hit.ka < 32 || hit.dpm < 32) fail('플레이 한 줄: 심은 약점을 못 찾음', hit);
-  // 설계상 잘못 짚을 확률은 5% 안팎 (실측 4.5%). 200번 중 9%를 넘으면 문턱이 잘못된 것
-  for (let rep = 0; rep < 200; rep++) if (run({})) noise++;
-  if (noise > 18) fail('플레이 한 줄: 평균대로 한 기록에서 약점을 너무 자주 냄', { noise });
-}
 // 다중 비교: 아무 약점도 심지 않은 무작위 기록에서는 '확실'이 거의 나오지 않아야 한다 (전체 10% 문턱 → 40번 중 많아야 몇 번)
 {
   let falseSure = 0;
@@ -521,6 +474,97 @@ const CG = ctx.CharGuide;
   if (CG.report(c, weak.slice(0, 3), 6000, '가').verdict) fail('리포트: 5판 미만은 결론 없음');
   if (CG.bandOf(2000) !== 'low' || CG.bandOf(3000) !== 'mid' || CG.bandOf(7000) !== 'high') fail('가이드: 티어 구간');
   if (CG.benchFor(c, 'low').band !== 'high') fail('가이드: 없는 구간은 가까운 구간으로');
+}
+
+// ---- 플레이 습관(CharGuide.habits): 심은 약점은 찾고, 평균대로 한 기록에서는 거의 짚지 않아야 한다
+{
+  const W = { early: 0.106, kpm: 0.444, dpm: 792, trade: 0.73, mpm: 4084, vpm: 1.17, kp: 0.74 };
+  const U = () => 0.6 + rnd() * 0.8; // 평균 1
+  const game = (i, o = {}) => {
+    const surviveMin = 12 + rnd() * 12,
+      early = rnd() < (o.early ?? W.early) ? 1 : 0;
+    const ka = Math.max(0, Math.round(W.kpm * (o.kpm || 1) * surviveMin * U() * 4) / 4);
+    const dmgDealt = W.dpm * (o.dpm || 1) * surviveMin * U();
+    return {
+      gameId: i,
+      startDtm: '2026-11-01 10:00:00',
+      characterNum: 1,
+      weapon: 1,
+      early,
+      kills: ka / 2,
+      assists: ka / 2,
+      surviveMin,
+      dmgDealt,
+      dmgTaken: dmgDealt / (W.trade * (o.trade || 1) * U()),
+      monsterDmg: W.mpm * (o.mpm || 1) * surviveMin * U(),
+      vision: W.vpm * (o.vpm || 1) * surviveMin * U(),
+      teamKill: ka > 0 ? ka / Math.min(1, W.kp * (o.kp || 1) * U()) : 0
+    };
+  };
+  // 기준표: 같은 생성기로 만든 큰 표본의 판당 평균 (습관 정의와 똑같이 잰다). RP 오른 판이 모든 습관에서 0.5 표준편차 낫다고 둔다
+  const ref = Array.from({ length: 6000 }, (_, i) => game(i));
+  const all = {},
+    sd = {},
+    plus = {},
+    minus = {};
+  CG.HABITS.forEach(h => {
+    const xs = ref.map(h.x).filter(x => x != null && Number.isFinite(x));
+    const m = xs.reduce((t, x) => t + x, 0) / xs.length;
+    all[h.key] = m;
+    sd[h.key] = Math.sqrt(xs.reduce((t, x) => t + (x - m) ** 2, 0) / xs.length);
+    const dir = h.lowerBetter ? -1 : 1;
+    plus[h.key] = m + dir * 0.25 * sd[h.key];
+    minus[h.key] = m - dir * 0.25 * sd[h.key];
+  });
+  const D = { chars: { 1: { all: { play: { high: { all, sd, plus, minus } } }, weapons: {}, thin: {} } } };
+  const run = o =>
+    CG.habits(
+      Array.from({ length: 30 }, (_, i) => game(i, o)),
+      7000,
+      D
+    );
+  if (CG.habits([game(0, { early: 0.9 })], 7000, D).length) fail('습관: 15판 미만은 짚지 않음');
+  if (
+    CG.habits(
+      Array.from({ length: 30 }, (_, i) => game(i)),
+      7000,
+      { chars: {} }
+    ).length
+  )
+    fail('습관: 가이드에 없는 캐릭터는 건너뜀');
+  const plant = {
+    early: { early: 0.5 },
+    kpm: { kpm: 0.55 },
+    dpm: { dpm: 0.6 },
+    trade: { trade: 0.6 },
+    mpm: { mpm: 0.6 },
+    vpm: { vpm: 0.55 },
+    kp: { kp: 0.6 }
+  };
+  Object.entries(plant).forEach(([key, o]) => {
+    let first = 0;
+    for (let rep = 0; rep < 30; rep++) {
+      const r = run(o);
+      if (r[0] && r[0].key === key) first++;
+      if (r[0] && (r[0].recent.length !== 10 || r[0].kept !== r[0].recent.filter(x => x.ok).length)) fail('습관: 최근 10판', r[0].key);
+    }
+    if (first < 24) fail('습관: 심은 약점을 1순위로 못 찾음 ' + key, { first });
+  });
+  // 관련 없는 습관(RP 오른 판과 내린 판이 같음)은 부족해도 짚지 않는다
+  const flat = JSON.parse(JSON.stringify(D));
+  flat.chars[1].all.play.high.plus.vpm = flat.chars[1].all.play.high.minus.vpm = all.vpm;
+  if (
+    CG.habits(
+      Array.from({ length: 30 }, (_, i) => game(i, { vpm: 0.5 })),
+      7000,
+      flat
+    ).some(x => x.key === 'vpm')
+  )
+    fail('습관: RP와 관련 없는 습관을 짚음');
+  // 설계상 잘못 짚을 확률은 5% 안팎. 200번 중 9%를 넘으면 문턱이 잘못된 것
+  let noise = 0;
+  for (let rep = 0; rep < 200; rep++) if (run({}).length) noise++;
+  if (noise > 18) fail('습관: 평균대로 한 기록에서 너무 자주 짚음', { noise });
 }
 
 console.log(fails.length ? `실패 ${fails.length}건` : `통과: 변환 ${N}회, 추출 ${Math.floor(N / 3)}회, 분석 ${Math.max(30, N / 50)}회`);

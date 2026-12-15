@@ -361,6 +361,133 @@ const CharGuide = (() => {
   }
   const pct = x => (x * 100).toFixed(0) + '%';
   const fmtR = r => (r == null ? '-' : (r > 0 ? '+' : '') + r.toFixed(2));
+  // ---- 플레이 습관: 최근 랭크 판을 판마다 "같은 실험체+무기·같은 티어 구간 선수 평균"과 견준다.
+  // 기준은 표본의 판당 평균(분당 값은 판마다 나눈 뒤 평균)이라 내 값도 판마다 재서 평균한다.
+  // 습관은 표본에서 RP가 오른 판과 내린 판 사이에 차이가 나는 것만 쓴다 (관련 있는 습관만 지적).
+  const perMin = (k, g) => (g[k] == null ? null : (Number(g[k]) || 0) / Math.max(1, Number(g.surviveMin) || 0));
+  const KA = g => (Number(g.kills) || 0) + (Number(g.assists) || 0);
+  const HABITS = [
+    {
+      key: 'early',
+      label: '초반 생존',
+      unit: '10분 안 탈락',
+      lowerBetter: true,
+      x: g => (g.early ? 1 : 0),
+      fmt: v => Math.round(v * 100) + '%',
+      action: '첫 10분은 싸움보다 장비 완성 먼저',
+      passText: '10분 넘게 생존'
+    },
+    {
+      key: 'kpm',
+      label: '교전 참여',
+      unit: '분당 킬+어시',
+      x: g => KA(g) / Math.max(1, Number(g.surviveMin) || 0),
+      fmt: v => v.toFixed(2),
+      action: '팀원이 싸우면 빨리 합류하기'
+    },
+    {
+      key: 'dpm',
+      label: '딜 넣기',
+      unit: '분당 딜',
+      x: g => perMin('dmgDealt', g),
+      fmt: v => Math.round(v).toLocaleString('ko-KR'),
+      action: '싸울 때 스킬을 아끼지 말고 다 쓰기'
+    },
+    {
+      key: 'trade',
+      label: '딜 교환',
+      unit: '딜 교환비',
+      x: g => (Number(g.dmgTaken) > 0 ? (Number(g.dmgDealt) || 0) / Number(g.dmgTaken) : null),
+      fmt: v => v.toFixed(2),
+      action: '맞딜보다 끊어 치고, 밀리면 먼저 빠지기'
+    },
+    {
+      key: 'mpm',
+      label: '사냥 속도',
+      unit: '분당 사냥 딜',
+      x: g => perMin('monsterDmg', g),
+      fmt: v => Math.round(v).toLocaleString('ko-KR'),
+      action: '이동하면서 야생동물 사냥을 빼먹지 않기'
+    },
+    {
+      key: 'vpm',
+      label: '시야',
+      unit: '분당 시야 점수',
+      x: g => perMin('vision', g),
+      fmt: v => v.toFixed(2),
+      action: '카메라·드론으로 갈 길과 싸울 곳 시야 먼저 잡기'
+    },
+    {
+      key: 'kp',
+      label: '팀과 함께',
+      unit: '킬 관여율',
+      x: g => (Number(g.teamKill) > 0 ? Math.min(1, KA(g) / Number(g.teamKill)) : null),
+      fmt: v => Math.round(v * 100) + '%',
+      action: '팀과 떨어져 혼자 다니지 않기'
+    }
+  ];
+  // 같은 실험체+무기의 구간별 플레이 기준. 구간이 없으면 가까운 구간, 무기 표본이 적으면 캐릭터 전체
+  function habitBench(d, code, wpn, band) {
+    const item = d && d.chars && d.chars[String(code)];
+    if (!item) return null;
+    const P = playFor((item.weapons && item.weapons[String(wpn)]) || item.all, band);
+    return P && P.all ? P : null;
+  }
+  const meanOf = a => a.reduce((t, x) => t + x, 0) / a.length;
+  const sdOf = a => {
+    const m = meanOf(a);
+    return Math.sqrt(a.reduce((t, x) => t + (x - m) ** 2, 0) / Math.max(1, a.length - 1));
+  };
+  // 정규분포 위쪽 꼬리 확률 p인 값 (Abramowitz-Stegun 26.2.23)
+  const zUpper = p => {
+    const t = Math.sqrt(-2 * Math.log(p));
+    return t - (2.515517 + 0.802853 * t + 0.010328 * t * t) / (1 + 1.432788 * t + 0.189269 * t * t + 0.001308 * t * t * t);
+  };
+  // R: 랭크 판(시간순), rp: 내 RP. 돌려주는 것: 부족한 습관들(RP 영향이 큰 순) — 첫째가 '플레이 한 줄'
+  function habits(R, rp, d = data, opts = {}) {
+    const L = R.slice(-(opts.window || 30)),
+      minN = opts.minN || 15,
+      band = bandOf(rp);
+    const sureT = zUpper(0.05 / HABITS.length); // 습관 여러 개를 함께 보므로 문턱을 그 수로 나눈다 (한쪽 5%)
+    const out = [];
+    HABITS.forEach(h => {
+      const rows = [];
+      L.forEach(g => {
+        const p = habitBench(d, g.characterNum, g.weapon, band);
+        const x = h.x(g);
+        if (!p || x == null || !Number.isFinite(x) || p.all[h.key] == null) return;
+        // 관련성: 이 조합 표본에서 RP 오른 판이 내린 판보다 이 습관이 좋았나 (표준편차 단위)
+        const sd = p.sd && p.sd[h.key];
+        const rel = p.plus && p.minus && sd ? ((p.plus[h.key] - p.minus[h.key]) / sd) * (h.lowerBetter ? -1 : 1) : null;
+        rows.push({ g, x, e: p.all[h.key], sd, rel });
+      });
+      if (rows.length < minN) return;
+      const diffs = rows.map(r => (h.lowerBetter ? r.x - r.e : r.e - r.x)); // 양수 = 부족
+      const gap = meanOf(diffs),
+        se = sdOf(diffs) / Math.sqrt(diffs.length);
+      const rels = rows.map(r => r.rel).filter(v => v != null);
+      const rel = rels.length ? meanOf(rels) : 0;
+      if (gap <= 0 || !se || gap / se < sureT || rel < 0.1) return;
+      const sds = rows.map(r => r.sd).filter(Boolean);
+      const gapSd = sds.length ? gap / meanOf(sds) : 0;
+      const recent = rows.slice(-10).map(r => ({ g: r.g, ok: h.lowerBetter ? r.x <= r.e : r.x >= r.e }));
+      out.push({
+        key: h.key,
+        label: h.label,
+        action: h.action,
+        mine: meanOf(rows.map(r => r.x)),
+        base: meanOf(rows.map(r => r.e)),
+        text: `${h.unit} ${h.fmt(meanOf(rows.map(r => r.x)))} (같은 실험체 선수 ${h.fmt(meanOf(rows.map(r => r.e)))})`,
+        passText: h.passText || '같은 실험체 선수 평균 이상',
+        score: gapSd * rel, // 부족한 정도 × RP와 관련된 정도
+        n: rows.length,
+        recent,
+        kept: recent.filter(x => x.ok).length
+      });
+    });
+    return out.sort((a, b) => b.score - a.score);
+  }
+
   return {
     load,
     OFFICIAL,
@@ -374,6 +501,8 @@ const CharGuide = (() => {
     mine,
     tips,
     report,
+    habits,
+    HABITS,
     fmtR,
     get data() {
       return data;
