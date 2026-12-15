@@ -53,6 +53,19 @@ export ER_API_KEY=...   # 키는 직접 입력. 파일에 저장하지 않는다
 | 4 | `bin/analyze_guide.py` | 조합별 성향·지표 관계·빌드 (번호만) | `rel/charguide.json` |
 | 5 | `cp rel/charguide.json ../data/charguide.json` | 사이트에 반영 | — |
 
+### 3. 습관·상황 피드백 (v0.8)
+
+| 순서 | 스크립트 | 하는 일 | 출력 |
+|---|---|---|---|
+| 1 | `bin/sample_v2.py` | 이번 시즌 랭크 4,000판. 경기 기록 칸을 거의 다 남긴다(장비 등급, 분당 크레딧, 팀 다운 등). 닉네임·킬러 닉네임은 지우고 킬러는 같은 판 줄 번호로만 | `data/games_v2.jsonl` |
+| 2 | `bin/build_v2.py` | 분석용 표 | `rel/v2.pkl` |
+| 3 | `bin/analyze_v2.py`, `bin/analyze_v2b.py` | 습관·상황 후보가 등수·게임 안 RP와 관계있는지. `v2b` 는 같은 구간·같은 생존 시간(분) 안에서 잰다 (화면 출력) | `rel/v2b.pkl` |
+| 4 | `bin/slim_v2.py` | 가이드 입력 모양으로 줄이고 장비 평균 등급(`gradeAvg`)을 더한다 | `data/chars_games_v2.jsonl` |
+| 5 | `bin/analyze_guide.py data/chars_games_v2.jsonl` | 가이드 + 장비 속도(`gear`) 기준과 구간별 분당 장비 곡선(`gearCurve`) | `rel/charguide.json` |
+| 6 | `cp rel/charguide.json ../data/charguide.json` | 사이트에 반영 | — |
+
+2026-12 결과(같은 생존 시간 안 등수 순위 상관): 장비 +0.24, 분당 킬+어시 +0.21, 분당 사냥 딜 +0.14, 딜 교환비 +0.10, 분당 딜 +0.06. 시야 +0.05, 킬 관여율 −0.01, 카메라 +0.06, 남긴 크레딧 +0.03 은 관계가 거의 없어 습관에서 뺐다. 이 숫자가 `js/charguide.js` 의 `HABITS[].weight` 다.
+
 역할 분류 검토(선택, 본인만 봄): `bin/names.py` → `bin/analyze_roles.py` → `bin/export_roles.py` (`rel/out/roles_table.json`, 이름 포함이라 공개하지 않는다).
 
 ## 패치 뒤 다시 돌릴 때

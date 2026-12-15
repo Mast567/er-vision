@@ -34,7 +34,8 @@ def new_game(nick, when):
         'mmrBefore': before, 'mmrAfter': before + gain + cost, 'rankPoint': before + gain + cost, 'mmrGainInGame': gain, 'mmrLossEntryCost': cost,
         'mmrAvg': R.randint(1000, 8000), 'bestWeapon': R.randint(1, 25), 'traitFirstCore': 7100501, 'traitFirstSub': [7110101], 'traitSecondSub': [7211401],
         'tacticalSkillGroup': R.choice([30, 70]), 'routeIdOfStart': R.randint(1, 9999), 'teamNumber': R.randint(1, 8), 'preMade': R.randint(1, 3),
-        'deathsPhaseOne': R.randint(0, 2), 'deathsPhaseTwo': 0, 'deathsPhaseThree': 0, 'viewContribution': R.randint(0, 60), 'totalGainVFCredit': R.randint(0, 2000)
+        'deathsPhaseOne': R.randint(0, 2), 'deathsPhaseTwo': 0, 'deathsPhaseThree': 0, 'viewContribution': R.randint(0, 60), 'totalGainVFCredit': R.randint(0, 2000),
+        'equipmentGrade': R.choice([{str(k): R.randint(3, 6) for k in range(5)}, {}, None, {'0': 'x', '1': 5}])
     }
     mates = [{'nickname': f'mate{R.randint(1, 9)}', 'teamNumber': g['teamNumber'], 'characterNum': R.randint(1, 30), 'rankPoint': R.randint(1000, 8000)} for _ in range(2)]
     others = [{'nickname': f'x{i}', 'teamNumber': (g['teamNumber'] % 8) + 1, 'characterNum': R.randint(1, 30), 'rankPoint': R.randint(1000, 8000)} for i in range(6)]

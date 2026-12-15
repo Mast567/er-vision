@@ -1,7 +1,7 @@
 // 무작위 입력 시험: 경기 변환(er-api.js)과 분석(analysis.js). 실행: node tests/fuzz_unit.mjs [반복 수] [시드]
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { listFields, normGame, listPatch, extractPlayers, attachDetail } from '../worker/src/er-api.js';
+import { DATA_V, listFields, normGame, listPatch, extractPlayers, attachDetail } from '../worker/src/er-api.js';
 
 const N = Number(process.argv[2] || 3000);
 let seed = Number(process.argv[3] || 12345) * 7919 + 1;
@@ -102,7 +102,8 @@ for (let i = 0; i < N; i++) {
   if (n.mate1 !== '' || n.teamAvgRp !== null) fail('normGame 상세 기본값', g);
   if (p.killerChar !== null || p.deathArea !== null || 'mate1' in p) fail('listPatch 내용', g, p);
   const s = JSON.stringify(n);
-  if (JSON.parse(s).v !== 2) fail('직렬화', g);
+  if (JSON.parse(s).v !== DATA_V) fail('직렬화', g);
+  if (f.gearAvg !== null && !(typeof f.gearAvg === 'number' && Number.isFinite(f.gearAvg))) fail('gearAvg 형식', g, f.gearAvg);
   if (Number.isFinite(g.mmrAfter) && Number.isFinite(g.mmrBefore) && f.rpChange !== g.mmrAfter - g.mmrBefore)
     fail('RP 변화 = 전후 차이', g, f.rpChange);
 }
@@ -478,7 +479,8 @@ const CG = ctx.CharGuide;
 
 // ---- 플레이 습관(CharGuide.habits): 심은 약점은 찾고, 평균대로 한 기록에서는 거의 짚지 않아야 한다
 {
-  const W = { early: 0.106, kpm: 0.444, dpm: 792, trade: 0.73, mpm: 4084, vpm: 1.17, kp: 0.74 };
+  const W = { early: 0.106, kpm: 0.444, dpm: 792, trade: 0.73, mpm: 4084, gear: 0 };
+  const curve = Array.from({ length: 31 }, (_, m) => (m < 3 ? null : Math.min(5.4, 3.6 + m * 0.08)));
   const U = () => 0.6 + rnd() * 0.8; // 평균 1
   const game = (i, o = {}) => {
     const surviveMin = 12 + rnd() * 12,
@@ -497,8 +499,7 @@ const CG = ctx.CharGuide;
       dmgDealt,
       dmgTaken: dmgDealt / (W.trade * (o.trade || 1) * U()),
       monsterDmg: W.mpm * (o.mpm || 1) * surviveMin * U(),
-      vision: W.vpm * (o.vpm || 1) * surviveMin * U(),
-      teamKill: ka > 0 ? ka / Math.min(1, W.kp * (o.kp || 1) * U()) : 0
+      gearAvg: curve[Math.floor(surviveMin)] + (o.gear || 0) + (rnd() - 0.5) * 0.8
     };
   };
   // 기준표: 같은 생성기로 만든 큰 표본의 판당 평균 (습관 정의와 똑같이 잰다). RP 오른 판이 모든 습관에서 0.5 표준편차 낫다고 둔다
@@ -507,8 +508,9 @@ const CG = ctx.CharGuide;
     sd = {},
     plus = {},
     minus = {};
+  const ctx = { curve };
   CG.HABITS.forEach(h => {
-    const xs = ref.map(h.x).filter(x => x != null && Number.isFinite(x));
+    const xs = ref.map(g => h.x(g, ctx)).filter(x => x != null && Number.isFinite(x));
     const m = xs.reduce((t, x) => t + x, 0) / xs.length;
     all[h.key] = m;
     sd[h.key] = Math.sqrt(xs.reduce((t, x) => t + (x - m) ** 2, 0) / xs.length);
@@ -516,7 +518,7 @@ const CG = ctx.CharGuide;
     plus[h.key] = m + dir * 0.25 * sd[h.key];
     minus[h.key] = m - dir * 0.25 * sd[h.key];
   });
-  const D = { chars: { 1: { all: { play: { high: { all, sd, plus, minus } } }, weapons: {}, thin: {} } } };
+  const D = { gearCurve: { high: curve }, chars: { 1: { all: { play: { high: { all, sd, plus, minus } } }, weapons: {}, thin: {} } } };
   const run = o =>
     CG.habits(
       Array.from({ length: 30 }, (_, i) => game(i, o)),
@@ -538,8 +540,7 @@ const CG = ctx.CharGuide;
     dpm: { dpm: 0.6 },
     trade: { trade: 0.6 },
     mpm: { mpm: 0.6 },
-    vpm: { vpm: 0.55 },
-    kp: { kp: 0.6 }
+    gear: { gear: -0.45 }
   };
   Object.entries(plant).forEach(([key, o]) => {
     let first = 0;
@@ -550,17 +551,8 @@ const CG = ctx.CharGuide;
     }
     if (first < 24) fail('습관: 심은 약점을 1순위로 못 찾음 ' + key, { first });
   });
-  // 관련 없는 습관(RP 오른 판과 내린 판이 같음)은 부족해도 짚지 않는다
-  const flat = JSON.parse(JSON.stringify(D));
-  flat.chars[1].all.play.high.plus.vpm = flat.chars[1].all.play.high.minus.vpm = all.vpm;
-  if (
-    CG.habits(
-      Array.from({ length: 30 }, (_, i) => game(i, { vpm: 0.5 })),
-      7000,
-      flat
-    ).some(x => x.key === 'vpm')
-  )
-    fail('습관: RP와 관련 없는 습관을 짚음');
+  // 습관마다 표본에서 확인한 등수 관계(weight)가 있어야 한다
+  if (CG.HABITS.some(h => !(h.weight > 0))) fail('습관: 관계 확인 안 된 습관이 있음');
   // 설계상 잘못 짚을 확률은 5% 안팎. 200번 중 9%를 넘으면 문턱이 잘못된 것
   let noise = 0;
   for (let rep = 0; rep < 200; rep++) if (run({}).length) noise++;

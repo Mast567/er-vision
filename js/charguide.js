@@ -363,12 +363,25 @@ const CharGuide = (() => {
   const fmtR = r => (r == null ? '-' : (r > 0 ? '+' : '') + r.toFixed(2));
   // ---- 플레이 습관: 최근 랭크 판을 판마다 "같은 실험체+무기·같은 티어 구간 선수 평균"과 견준다.
   // 기준은 표본의 판당 평균(분당 값은 판마다 나눈 뒤 평균)이라 내 값도 판마다 재서 평균한다.
-  // 습관은 표본에서 RP가 오른 판과 내린 판 사이에 차이가 나는 것만 쓴다 (관련 있는 습관만 지적).
+  // 습관 후보는 2026-12 표본(4,000판)에서 같은 구간·같은 생존 시간(분) 안에서도 등수와 관계가 확인된 것만 넣었다.
+  //   weight = 그 순위 상관 (장비 +0.24 · 분당 킬+어시 +0.21 · 사냥 +0.14 · 딜 교환비 +0.10 · 분당 딜 +0.06, 초반 탈락은 그 자체로 큰 손해라 0.3).
+  //   시야(+0.05)·킬 관여율(−0.01)·카메라(+0.06)·남긴 크레딧(+0.03)은 생존 시간을 맞추면 관계가 거의 없어 뺐다.
   const perMin = (k, g) => (g[k] == null ? null : (Number(g[k]) || 0) / Math.max(1, Number(g.surviveMin) || 0));
   const KA = g => (Number(g.kills) || 0) + (Number(g.assists) || 0);
+  // 장비 등급 차이: 내 장비 평균 등급 − 같은 구간에서 같은 분에 끝난 선수들의 중앙값 (curve[분], 비어 있으면 가까운 분)
+  function gearGap(g, curve) {
+    if (g.gearAvg == null || !curve || !(Number(g.surviveMin) >= 5)) return null; // 5분 전에는 장비 차이가 의미 없다
+    const m = Math.min(curve.length - 1, Math.max(0, Math.floor(Number(g.surviveMin) || 0)));
+    for (let k = 0; k < curve.length; k++) {
+      const v = curve[m - k] ?? curve[m + k];
+      if (v != null) return Number(g.gearAvg) - v;
+    }
+    return null;
+  }
   const HABITS = [
     {
       key: 'early',
+      weight: 0.3,
       label: '초반 생존',
       unit: '10분 안 탈락',
       lowerBetter: true,
@@ -379,6 +392,7 @@ const CharGuide = (() => {
     },
     {
       key: 'kpm',
+      weight: 0.21,
       label: '교전 참여',
       unit: '분당 킬+어시',
       x: g => KA(g) / Math.max(1, Number(g.surviveMin) || 0),
@@ -387,6 +401,7 @@ const CharGuide = (() => {
     },
     {
       key: 'dpm',
+      weight: 0.06,
       label: '딜 넣기',
       unit: '분당 딜',
       x: g => perMin('dmgDealt', g),
@@ -395,6 +410,7 @@ const CharGuide = (() => {
     },
     {
       key: 'trade',
+      weight: 0.1,
       label: '딜 교환',
       unit: '딜 교환비',
       x: g => (Number(g.dmgTaken) > 0 ? (Number(g.dmgDealt) || 0) / Number(g.dmgTaken) : null),
@@ -403,6 +419,7 @@ const CharGuide = (() => {
     },
     {
       key: 'mpm',
+      weight: 0.14,
       label: '사냥 속도',
       unit: '분당 사냥 딜',
       x: g => perMin('monsterDmg', g),
@@ -410,20 +427,14 @@ const CharGuide = (() => {
       action: '이동하면서 야생동물 사냥을 빼먹지 않기'
     },
     {
-      key: 'vpm',
-      label: '시야',
-      unit: '분당 시야 점수',
-      x: g => perMin('vision', g),
-      fmt: v => v.toFixed(2),
-      action: '카메라·드론으로 갈 길과 싸울 곳 시야 먼저 잡기'
-    },
-    {
-      key: 'kp',
-      label: '팀과 함께',
-      unit: '킬 관여율',
-      x: g => (Number(g.teamKill) > 0 ? Math.min(1, KA(g) / Number(g.teamKill)) : null),
-      fmt: v => Math.round(v * 100) + '%',
-      action: '팀과 떨어져 혼자 다니지 않기'
+      key: 'gear',
+      weight: 0.24,
+      label: '장비 속도',
+      unit: '장비 등급(같은 시간대 대비)',
+      x: (g, ctx) => gearGap(g, ctx.curve),
+      fmt: v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(2),
+      action: '큰 싸움 전에 템 업그레이드 먼저 (장비가 밀리면 교전 피하기)',
+      passText: '장비가 같은 시간대 평균 이상'
     }
   ];
   // 같은 실험체+무기의 구간별 플레이 기준. 구간이 없으면 가까운 구간, 무기 표본이 적으면 캐릭터 전체
@@ -450,24 +461,20 @@ const CharGuide = (() => {
       band = bandOf(rp);
     const sureT = zUpper(0.05 / HABITS.length); // 습관 여러 개를 함께 보므로 문턱을 그 수로 나눈다 (한쪽 5%)
     const out = [];
+    const ctx = { curve: d && d.gearCurve ? d.gearCurve[band] || d.gearCurve.high : null };
     HABITS.forEach(h => {
       const rows = [];
       L.forEach(g => {
         const p = habitBench(d, g.characterNum, g.weapon, band);
-        const x = h.x(g);
+        const x = h.x(g, ctx);
         if (!p || x == null || !Number.isFinite(x) || p.all[h.key] == null) return;
-        // 관련성: 이 조합 표본에서 RP 오른 판이 내린 판보다 이 습관이 좋았나 (표준편차 단위)
-        const sd = p.sd && p.sd[h.key];
-        const rel = p.plus && p.minus && sd ? ((p.plus[h.key] - p.minus[h.key]) / sd) * (h.lowerBetter ? -1 : 1) : null;
-        rows.push({ g, x, e: p.all[h.key], sd, rel });
+        rows.push({ g, x, e: p.all[h.key], sd: p.sd && p.sd[h.key] });
       });
       if (rows.length < minN) return;
       const diffs = rows.map(r => (h.lowerBetter ? r.x - r.e : r.e - r.x)); // 양수 = 부족
       const gap = meanOf(diffs),
         se = sdOf(diffs) / Math.sqrt(diffs.length);
-      const rels = rows.map(r => r.rel).filter(v => v != null);
-      const rel = rels.length ? meanOf(rels) : 0;
-      if (gap <= 0 || !se || gap / se < sureT || rel < 0.1) return;
+      if (gap <= 0 || !se || gap / se < sureT) return;
       const sds = rows.map(r => r.sd).filter(Boolean);
       const gapSd = sds.length ? gap / meanOf(sds) : 0;
       const recent = rows.slice(-10).map(r => ({ g: r.g, ok: h.lowerBetter ? r.x <= r.e : r.x >= r.e }));
@@ -479,7 +486,7 @@ const CharGuide = (() => {
         base: meanOf(rows.map(r => r.e)),
         text: `${h.unit} ${h.fmt(meanOf(rows.map(r => r.x)))} (같은 실험체 선수 ${h.fmt(meanOf(rows.map(r => r.e)))})`,
         passText: h.passText || '같은 실험체 선수 평균 이상',
-        score: gapSd * rel, // 부족한 정도 × RP와 관련된 정도
+        score: gapSd * h.weight, // 부족한 정도(표준편차 단위) × 등수와 관련된 정도
         n: rows.length,
         recent,
         kept: recent.filter(x => x.ok).length

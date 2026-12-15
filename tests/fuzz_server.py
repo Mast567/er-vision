@@ -7,6 +7,7 @@
 import json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_V = int(re.search(r'export const DATA_V = (\d+)', open(os.path.join(ROOT, 'worker', 'src', 'er-api.js')).read()).group(1))
 WORKER = os.path.join(ROOT, 'worker')
 SITE = 'http://127.0.0.1:8765/'
 
@@ -162,8 +163,11 @@ class Run:
             if not t:
                 continue
             bad = []
-            if g.get('v') != 2: bad.append('v')
+            if g.get('v') != DATA_V: bad.append('v')
             if g.get('rpChange') != t['mmrAfter'] - t['mmrBefore']: bad.append('rpChange')
+            eg = t.get('equipmentGrade')
+            ev = [x for x in eg.values() if isinstance(x, int)] if isinstance(eg, dict) else []
+            if g.get('gearAvg') != (round(sum(ev) / len(ev), 2) if ev else None): bad.append('gearAvg')
             if g.get('killers') != json.loads(t['deathDetails']): bad.append('killers')
             if g.get('weapon') != t['bestWeapon']: bad.append('weapon')
             if any(k in g for k in ['killerChar', 'causeOfDeath', 'deathArea']): bad.append('옛 칸 남음')
@@ -211,7 +215,7 @@ class Run:
             n3, e3 = self.refresh_all(alice)
             b = self.api(alice, 'bootstrap')['data']
             self.verify_games(b['games'], mine(nick_a, self.mock('/__truth')), '3단계 다시 채우기')
-            self.check(self.sql('SELECT data_v FROM users')[0]['data_v'] == 2, '3단계: data_v가 2가 아님')
+            self.check(self.sql('SELECT data_v FROM users')[0]['data_v'] == DATA_V, f'3단계: data_v가 {DATA_V}가 아님')
 
             # 정밀 분석 (B)
             r = self.api(alice, 'deep', nickname=nick_b)
@@ -239,7 +243,7 @@ class Run:
             for i in range(200):
                 http(self.W + '__scheduled?cron=*+*+*+*+*')
                 u = self.sql("SELECT list_next, data_v, (SELECT COUNT(*) FROM u_games g WHERE g.user_id = users.id AND detail_done = 0) AS pend FROM users WHERE nickname = '" + nick_c.replace("'", "''") + "'")[0]
-                if u['data_v'] == 2 and u['list_next'] == '' and u['pend'] == 0:
+                if u['data_v'] == DATA_V and u['list_next'] == '' and u['pend'] == 0:
                     break
             b = self.api(bob, 'bootstrap')['data']
             self.verify_games(b['games'], mine(nick_c, self.mock('/__truth')), '6단계 cron')

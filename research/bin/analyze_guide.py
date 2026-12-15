@@ -45,6 +45,17 @@ BANDS = [(0, 'low', '아이언~실버'), (2400, 'mid', '골드~플래티넘'), (
 d['band'] = d.mmrBefore.apply(lambda m: [k for lo, k, _ in BANDS if m >= lo][-1])
 TIERS = [0, 600, 1400, 2400, 3600, 5000, 6400, 7600]
 d['tier'] = d.mmrBefore.apply(lambda m: sum(m >= t for t in TIERS))
+# 장비 속도(v0.8): 장비 평균 등급(equipmentGrade 다섯 칸 평균)을 같은 구간에서 같은 분에 끝난(1등이 아닌) 선수들의 중앙값과 비교.
+# 1등이 아니면 끝난 때 = 마지막으로 죽은 때라서 장비 값이 그 시점 값이다. 표본 입력에 gradeAvg 가 없으면(옛 표본) 건너뛴다
+GEAR_MAX = 30
+if 'gradeAvg' in d:
+    d['minB'] = d.mins.clip(upper=GEAR_MAX).astype(int)
+    gc = d[d.gameRank > 1].groupby(['band', 'minB']).gradeAvg.median()
+    GEAR_CURVE = {b: [None if (b, m) not in gc.index else round(float(gc[(b, m)]), 2) for m in range(GEAR_MAX + 1)] for b in d.band.unique()}
+    d['gear'] = d.gradeAvg - pd.Series([gc.get((b, m), np.nan) for b, m in zip(d.band, d.minB)], index=d.index)
+else:
+    GEAR_CURVE = None
+    d['gear'] = np.nan
 # 같은 티어 평균과의 차이 (캐릭터 성능을 티어 섞임 없이)
 for c in ['rpIn', 'rank', 'win', 'top3', 'early']:
     d[c + 'Rel'] = d[c] - d.groupby('tier')[c].transform('mean')
@@ -90,7 +101,7 @@ def build(g, col, minN=20):
     return sorted(res, key=lambda x: -x['n'])[:8]
 # ---- 플레이 방식: 티어 구간마다 그 캐릭터 판 전체·플러스 판·마이너스 판의 지표 평균과 RP 구성
 # 스타일 지표는 판 하나씩 평균, 교환비는 합의 비율. sd는 판 하나의 표준편차(플러스·마이너스 차이를 표준화할 때)
-STYLE = ['dpm', 'kpm', 'k1', 'd1', 'killShare', 'mpm', 'vpm', 'kp', 'early', 'mins']
+STYLE = ['dpm', 'kpm', 'k1', 'd1', 'killShare', 'mpm', 'vpm', 'kp', 'early', 'mins', 'gear']
 def stylemeans(s):
     o = {k: (None if s[k].dropna().empty else round(float(s[k].mean()), 3)) for k in STYLE}
     o['trade'] = round(float(s.dmg.sum() / max(1, s.taken.sum())), 3)
@@ -150,6 +161,7 @@ OUT['profileStats'] = {k: {'mean': round(float(PM[k].mean()), 4), 'sd': round(fl
 OUT['overall'] = {'source': {k: round(float(d[k].mean()), 1) for k in ['rankPts', 'killPts', 'astPts', 'elimPts']}, 'close': round(float(d.win.sum() / d.top3.sum()), 3), 'early': round(float(d.early.mean()), 3)}
 OUT['overallDrivers'] = {k: (None if v[0] is None else round(v[0], 2)) for k, v in drivers(d).items()}
 OUT['archDrivers'] = {a: {k: (None if v[0] is None else round(v[0], 2)) for k, v in dd.items()} for a, dd in archD.items()}
+if GEAR_CURVE: OUT['gearCurve'] = GEAR_CURVE
 json.dump(OUT, open('rel/charguide.json', 'w'), ensure_ascii=False)
 print('행', OUT['rows'], '판', OUT['games'], '캐릭터', len(OUT['chars']), '조합', sum(len(x['weapons']) for x in OUT['chars'].values()), '얇은 조합', sum(len(x['thin']) for x in OUT['chars'].values()))
 print('성향별 지표 관계', json.dumps(OUT['archDrivers'], ensure_ascii=False))

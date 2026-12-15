@@ -93,7 +93,7 @@ const avg = arr => {
   return a.length ? Math.round(a.reduce((s, x) => s + x, 0) / a.length) : null;
 };
 
-export const DATA_V = 2; // 경기 모양이 바뀌면 올린다. 낮은 버전의 경기는 목록을 다시 받아 채운다.
+export const DATA_V = 3; // 경기 모양이 바뀌면 올린다. 낮은 버전의 경기는 목록을 다시 받아 채운다.
 // API 값이 숫자가 아니어도(문자열·빈 값) 계산이 오염되지 않게 한다
 const toNum = v =>
   typeof v === 'number' ? (Number.isFinite(v) ? v : null) : typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v.trim()) ? Number(v) : null;
@@ -120,6 +120,11 @@ const codes = v => (Array.isArray(v) ? v : []).map(toNum).filter(x => x !== null
 // 경기 목록 한 줄에서 사이트가 쓰는 칸만 뽑는다. 기준: 공식 Open API 문서 BattleUserResult.
 // 사망 지역·킬러 캐릭터·사망 원인은 문서상 지원이 끊긴 값이라 쓰지 않는다.
 // 페이즈별 킬·데스는 문서상 코발트 전용이라 코발트에서만 담는다.
+// 장비 등급 평균: equipmentGrade = {칸: 등급}. 숫자 칸만, 없으면 null. 소수 둘째 자리까지
+function gradeAvg(eg) {
+  const v = eg && typeof eg === 'object' && !Array.isArray(eg) ? Object.values(eg).map(toNum).filter(x => x !== null) : [];
+  return v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 100) / 100 : null;
+}
 export function listFields(g) {
   const gain = z(g.mmrGainInGame),
     cost = z(g.mmrLossEntryCost);
@@ -162,6 +167,7 @@ export function listFields(g) {
     dmgTaken: z(g.damageFromPlayer),
     monsterDmg: opt(g.damageToMonster),
     vision: opt(g.viewContribution),
+    gearAvg: gradeAvg(g.equipmentGrade), // 장비 다섯 칸 등급 평균 (끝난 때 = 1등이 아니면 마지막으로 죽은 때)
     credits: opt(g.totalGainVFCredit),
     creditAnimal: opt(g.crGetAnimal),
     surviveMin: Math.round(z(g.playTime) / 6) / 10,
