@@ -30,6 +30,15 @@ jobs:
         working-directory: worker
         run: npm ci
 
+      - name: 개발 도구 설치 (린터·포매터)
+        run: npm ci
+
+      - name: 린트 (실행 전에 잡을 수 있는 실수)
+        run: npx eslint .
+
+      - name: 코드 모양 확인 (고치려면 npm run format)
+        run: npx prettier --check .
+
       - name: 버전 꼬리표 확인 (js/core.js · worker · index.html 의 ?v=)
         run: python3 tools/version.py
 

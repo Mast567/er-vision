@@ -79,13 +79,17 @@ apps-script/             v0.1 시절 구글 시트 데이터 창구 (더 쓰지 
 
 | 명령 | 내용 | 시간 |
 |---|---|---|
+| `npm run lint` | 린터(ESLint): 안 쓰는 변수, 오타 난 이름 같은 실수 | 수 초 |
+| `npm run format:check` | 포매터(Prettier): 코드 모양이 규칙대로인지. 고칠 때는 `npm run format` | 수 초 |
 | `python3 tools/version.py` | 세 곳의 버전과 index.html 꼬리표가 같은지 | 즉시 |
 | `node tests/fuzz_unit.mjs` | 경기 변환·분석·진단·가이드 무작위 시험 | 1초 |
 | `node tests/fuzz_patch.mjs` | 기존 경기 덮어쓰기 SQL 시험 | 1초 |
 | `python3 tests/fuzz_server.py 1 2` | 서버 전체: 가짜 게임 API + 가짜 로그인 + 임시 DB로 수집 결과를 정답과 맞춤 (`tools/mock_discord.py`를 먼저 띄운다, `worker/`에서 `npm ci` 필요) | 시드당 1~2분 |
 | `python3 tests/ui/run.py pages <폴더>` | 화면 사진 (Playwright). `character`도 있음 | 1분 |
 
-GitHub Actions(`.github/workflows/test.yml`)가 모든 브랜치 push와 PR에서 위 네 개(사진 제외)를 돌린다. 서버 배포(`deploy-worker.yml`)는 이 시험이 통과해야 DB 구조 적용·배포로 넘어간다. 사이트(GitHub Pages)는 main에 올라가면 바로 반영되므로 브랜치에서 시험이 통과한 뒤 main에 합친다.
+린터·포매터는 저장소 맨 위 폴더에서 `npm install`을 한 번 해 두면 쓸 수 있다(사이트 동작과는 무관한 개발 도구).
+
+GitHub Actions(`.github/workflows/test.yml`)가 모든 브랜치 push와 PR에서 위 시험(사진 제외)을 돌린다. 서버 배포(`deploy-worker.yml`)는 이 시험이 통과해야 DB 구조 적용·배포로 넘어간다. 사이트(GitHub Pages)는 main에 올라가면 바로 반영되므로 브랜치에서 시험이 통과한 뒤 main에 합친다.
 
 ## 버전
 

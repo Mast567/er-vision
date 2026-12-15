@@ -1,0 +1,2 @@
+# 코드 모양만 바꾼 커밋. git blame 에서 건너뛴다 (git config blame.ignoreRevsFile .git-blame-ignore-revs)
+fdc4b0a788d151f763565ee21bf27f0bb625ec8b
