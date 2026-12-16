@@ -557,6 +557,38 @@ const CG = ctx.CharGuide;
   let noise = 0;
   for (let rep = 0; rep < 200; rep++) if (run({}).length) noise++;
   if (noise > 18) fail('습관: 평균대로 한 기록에서 너무 자주 짚음', { noise });
+
+  // ---- 상황: 앞서다 역전 (CharGuide.comeback)
+  // 30판 중 앞선 판(lead10 1~2) 8판. lostN판은 5위 이하, 그 판들에만 o를 심는다
+  const cbRun = (lostN, o = {}, extra = {}) =>
+    CG.comeback(
+      Array.from({ length: 30 }, (_, i) => {
+        const lead = i % 4 === 0 ? (i % 8 === 0 ? 1 : 2) : i % 5 === 0 ? null : 4; // null = 상세 없음
+        const lostGame = lead <= 2 && i / 4 < lostN;
+        const g = game(i, lostGame ? o : {});
+        return Object.assign(g, { lead10: lead, gameRank: lostGame ? 6 : lead != null && lead <= 2 ? 2 : 4 }, extra);
+      }),
+      7000,
+      D
+    );
+  if (cbRun(1)) fail('역전: 역전당한 판이 1판이면 짚지 않음');
+  if (cbRun(2)) fail('역전: 같은 구간 보통 비율(35%) 이하면 짚지 않음');
+  if (cbRun(6, {}, { surviveMin: 8 })) fail('역전: 10분 전에 끝난 판은 앞선 판으로 세지 않음');
+  const plantCb = { gear: { gear: -0.6 }, kpm: { kpm: 0.5 }, mpm: { mpm: 0.5 } };
+  Object.entries(plantCb).forEach(([key, o]) => {
+    let hit = 0;
+    for (let rep = 0; rep < 30; rep++) {
+      const r = cbRun(5, o);
+      if (!r || r.leads !== 8 || r.lost !== 5) fail('역전: 앞선 판·역전 판 수', r && { leads: r.leads, lost: r.lost });
+      if (r && r.cause && r.cause.key === key) hit++;
+      if (r && r.kept !== r.recent.filter(x => x.ok).length) fail('역전: 최근 점 수');
+    }
+    if (hit < 22) fail('역전: 심은 원인을 못 찾음 ' + key, { hit });
+  });
+  // 원인을 심지 않으면 일반 처방 (설계상 잘못 짚을 확률 5% 안팎)
+  let cbNoise = 0;
+  for (let rep = 0; rep < 100; rep++) if (cbRun(5).cause) cbNoise++;
+  if (cbNoise > 12) fail('역전: 원인 없는 기록에서 원인을 너무 자주 짚음', { cbNoise });
 }
 
 console.log(fails.length ? `실패 ${fails.length}건` : `통과: 변환 ${N}회, 추출 ${Math.floor(N / 3)}회, 분석 ${Math.max(30, N / 50)}회`);

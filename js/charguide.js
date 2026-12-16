@@ -495,6 +495,67 @@ const CharGuide = (() => {
     return out.sort((a, b) => b.score - a.score);
   }
 
+  // 상황: 앞서다 역전. 10분 팀 킬이 로비 1~2위(lead10)였던 판 중 5위 이하로 끝난 판을 본다.
+  // 2026-12 표본: 앞선 팀의 21%(RP 2,400 미만)·27%(5,000 미만)·35%(그 위)가 역전당했다.
+  // 같은 생존 시간 안에서 지킨 쪽과 역전당한 쪽 차이(표준편차): 장비 0.70 · 분당 킬+어시 0.51 · 사냥 0.48 · 딜 교환비 0.19.
+  // 시야·카메라·드론은 시간을 맞추면 0.1 안팎이라 뺐다. TOP3 결승 패배·같은 유형에게 죽음은 근거가 약하거나 없어 넣지 않았다.
+  const COMEBACK = {
+    rate: { low: 0.21, mid: 0.27, high: 0.35 },
+    keys: [
+      ['gear', 0.7, '앞선 뒤에는 킬로 번 크레딧으로 템 업그레이드부터'],
+      ['kpm', 0.51, '앞서 있을 때 흩어지지 말고 팀원 싸움에 같이 들어가기'],
+      ['mpm', 0.48, '앞선 뒤에도 이동하면서 사냥을 이어가 성장 유지하기'],
+      ['trade', 0.19, '유리할 때 무리한 맞딜 대신 끊어 치고 빠지기']
+    ],
+    general: '앞선 뒤에는 바로 다음 싸움보다 템 업그레이드·사냥으로 정비 먼저'
+  };
+  function comeback(R, rp, d = data, opts = {}) {
+    const L = R.slice(-(opts.window || 30)),
+      band = bandOf(rp);
+    const leads = L.filter(g => g.lead10 != null && g.lead10 <= 2 && Number(g.surviveMin) >= 10);
+    const lost = leads.filter(g => Number(g.gameRank) >= 5);
+    const base = COMEBACK.rate[band] ?? COMEBACK.rate.high;
+    if (leads.length < (opts.minLeads || 4) || lost.length < 2 || lost.length / leads.length <= base) return null;
+    const ctx = { curve: d && d.gearCurve ? d.gearCurve[band] || d.gearCurve.high : null };
+    const causes = [];
+    // 역전당한 판이 몇 판뿐이라 우연과 구분되는 차이만 원인으로 짚는다: 판마다 표준편차로 나눈 값의 평균이
+    // 네 지표를 함께 보는 한쪽 5% 문턱 / √판수 이상일 때 (판별 값의 퍼짐을 1로 본다)
+    const sureT = zUpper(0.05 / COMEBACK.keys.length);
+    COMEBACK.keys.forEach(([key, weight, action]) => {
+      const h = HABITS.find(x => x.key === key);
+      const rows = [];
+      lost.forEach(g => {
+        const p = habitBench(d, g.characterNum, g.weapon, band);
+        const x = h.x(g, ctx);
+        const sd = p && p.sd && p.sd[key];
+        if (!p || !sd || x == null || !Number.isFinite(x) || p.all[key] == null) return;
+        rows.push({ x, e: p.all[key], z: (p.all[key] - x) / sd }); // 양수 = 같은 실험체 선수보다 부족
+      });
+      if (rows.length < 2) return;
+      const z = meanOf(rows.map(r => r.z));
+      if (z < sureT / Math.sqrt(rows.length)) return;
+      causes.push({
+        key,
+        label: h.label,
+        action,
+        z,
+        score: z * weight,
+        text: `${h.unit} ${h.fmt(meanOf(rows.map(r => r.x)))} (같은 실험체 선수 ${h.fmt(meanOf(rows.map(r => r.e)))})`
+      });
+    });
+    causes.sort((a, b) => b.score - a.score);
+    const recent = leads.slice(-10).map(g => ({ g, ok: Number(g.gameRank) <= 4 }));
+    return {
+      leads: leads.length,
+      lost: lost.length,
+      base,
+      cause: causes[0] || null,
+      action: causes[0] ? causes[0].action : COMEBACK.general,
+      recent,
+      kept: recent.filter(x => x.ok).length
+    };
+  }
+
   return {
     load,
     OFFICIAL,
@@ -510,6 +571,7 @@ const CharGuide = (() => {
     report,
     habits,
     HABITS,
+    comeback,
     fmtR,
     get data() {
       return data;

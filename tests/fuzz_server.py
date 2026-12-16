@@ -176,6 +176,7 @@ class Run:
             # 상세를 받은 적 있으면 팀원이 있어야 하고, 팀원이 비었으면 게임 API가 그 경기에 404를 준 적이 있어야 한다
             if need_detail and g['gameId'] in ok_detail and not g.get('mate1'): bad.append('팀원 비어 있음')
             if need_detail and not g.get('mate1') and g['gameId'] not in gone_detail: bad.append('404 없이 팀원 비어 있음')
+            if need_detail and g['gameId'] in ok_detail and g.get('lead10') != mt['_lead10'].get(str(g['gameId'])): bad.append('lead10')
             if bad:
                 self.problems.append(f"{where}: 경기 {g['gameId']} {','.join(bad)}")
                 if len(self.problems) > 30:

@@ -175,47 +175,66 @@
     ]);
   }
   // ---- 플레이 한 줄: 같은 실험체 선수보다 부족한 게임 안 습관 하나 + 최근 10판 달성 + 그다음 후보 (CharGuide.habits)
+  // 지난 판 점 (최근 판부터 오른쪽)
+  const dots = (recent, kept, pass) =>
+    el('span', { class: 'habit-recent' }, [
+      el(
+        'span',
+        { class: 'habit-dots', role: 'img', 'aria-label': `최근 ${recent.length}판 중 ${kept}판 달성 (기준: ${pass})` },
+        recent.map(x =>
+          el('span', {
+            class: 'habit-dot' + (x.ok ? ' ok' : ''),
+            title: `${x.g.startDtm.slice(5, 16)} · ${x.ok ? '달성' : '미달'}`
+          })
+        )
+      ),
+      el('span', { class: 'mu small' }, `최근 ${recent.length}판 중 ${kept}판 · ${pass}`)
+    ]);
+  function habitSection(list) {
+    const h = list[0];
+    return el('section', { class: 'today habit' }, [
+      el('span', { class: 'today-kicker' }, '플레이 한 줄'),
+      el('span', { class: 'today-text' }, [
+        `${h.label}: ${h.text}. `,
+        el('b', {}, h.action),
+        '.',
+        list.length > 1
+          ? el(
+              'span',
+              { class: 'mu small' },
+              ' 그다음: ' +
+                list
+                  .slice(1, 4)
+                  .map(x => x.label)
+                  .join(' · ')
+            )
+          : null
+      ]),
+      dots(h.recent, h.kept, h.passText)
+    ]);
+  }
+  // 상황 피드백: 앞서다 역전
+  function comebackSection(c) {
+    return el('section', { class: 'today habit' }, [
+      el('span', { class: 'today-kicker' }, '앞선 판 지키기'),
+      el('span', { class: 'today-text' }, [
+        `10분에 팀 킬 1~2위였던 ${c.leads}판 중 ${c.lost}판을 5위 이하로 마쳤습니다 (같은 구간 보통 ${Math.round(c.base * 100)}%). `,
+        c.cause ? `역전당한 판의 ${c.cause.label}: ${c.cause.text}. ` : '',
+        el('b', {}, c.action),
+        '.'
+      ]),
+      dots(c.recent, c.kept, '앞선 판을 4위 안으로 마무리')
+    ]);
+  }
   function habitLine(R, tier) {
     const box = el('div');
     CharGuide.load()
       .then(() => {
         const list = CharGuide.habits(R, tier.rp);
-        if (!list.length) return;
-        const h = list[0];
-        box.replaceWith(
-          el('section', { class: 'today habit' }, [
-            el('span', { class: 'today-kicker' }, '플레이 한 줄'),
-            el('span', { class: 'today-text' }, [
-              `${h.label}: ${h.text}. `,
-              el('b', {}, h.action),
-              '.',
-              list.length > 1
-                ? el(
-                    'span',
-                    { class: 'mu small' },
-                    ' 그다음: ' +
-                      list
-                        .slice(1, 4)
-                        .map(x => x.label)
-                        .join(' · ')
-                  )
-                : null
-            ]),
-            el('span', { class: 'habit-recent' }, [
-              el(
-                'span',
-                { class: 'habit-dots', role: 'img', 'aria-label': `최근 ${h.recent.length}판 중 ${h.kept}판 달성 (기준: ${h.passText})` },
-                h.recent.map(x =>
-                  el('span', {
-                    class: 'habit-dot' + (x.ok ? ' ok' : ''),
-                    title: `${x.g.startDtm.slice(5, 16)} · ${x.ok ? '달성' : '미달'}`
-                  })
-                )
-              ),
-              el('span', { class: 'mu small' }, `최근 ${h.recent.length}판 중 ${h.kept}판 · ${h.passText}`)
-            ])
-          ])
-        );
+        const cb = CharGuide.comeback(R, tier.rp);
+        const parts = [list.length ? habitSection(list) : null, cb ? comebackSection(cb) : null].filter(Boolean);
+        if (parts.length) box.replaceWith(...parts);
+        else box.remove();
       })
       .catch(() => box.remove()); // 가이드 자료가 없으면 이 줄만 빠진다
     return box;

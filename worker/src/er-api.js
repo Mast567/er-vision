@@ -69,7 +69,8 @@ export class ErApi {
 }
 
 // 실제 API는 콜론 뒤에 공백을 둔다
-const PLAYER_RE = /"(nickname|teamNumber|characterNum|rankPoint)"\s*:\s*(?:"((?:[^"\\]|\\.)*)"|(-?\d+(?:\.\d+)?))/g;
+const PLAYER_RE =
+  /"(nickname|teamNumber|characterNum|rankPoint|playTime|totalTKPerMin)"\s*:\s*(?:"((?:[^"\\]|\\.)*)"|(-?\d+(?:\.\d+)?)|\[([^\]]*)\])/g;
 export function extractPlayers(text) {
   const out = [];
   let cur = null,
@@ -80,6 +81,11 @@ export function extractPlayers(text) {
       cur = { nickname: JSON.parse('"' + (m[2] || '') + '"') };
       out.push(cur);
     } else if (cur && m[3] !== undefined) cur[m[1]] = Number(m[3]);
+    else if (cur && m[1] === 'totalTKPerMin' && m[4] !== undefined) {
+      // 분마다 쌓인 팀 킬. 10분 값만 남긴다
+      const v = m[4].split(',')[9];
+      cur.tk10 = v !== undefined && /^\s*\d+\s*$/.test(v) ? Number(v) : null;
+    }
   }
   return out;
 }
@@ -197,12 +203,24 @@ export function listFields(g) {
   };
 }
 // 경기 상세(/v1/games)에서만 얻는 칸. 새 경기는 빈 값으로 시작한다.
-const DETAIL_DEFAULTS = { mate1: '', mate2: '', mate3: '', teamAvgRp: null, lobbyAvgRp: null };
+const DETAIL_DEFAULTS = { mate1: '', mate2: '', mate3: '', teamAvgRp: null, lobbyAvgRp: null, lead10: null };
 export const normGame = g => Object.assign(listFields(g), DETAIL_DEFAULTS);
 // 이미 저장된 경기를 새 모양으로 덮을 때 쓰는 JSON 패치. 상세에서 얻은 칸은 남기고, 지원이 끊긴 옛 칸은 지운다.
 export const listPatch = g =>
   JSON.stringify(Object.assign(listFields(g), { killerChar: null, causeOfDeath: null, deathArea: null, gambitRp: null }));
+// 10분 팀 킬 로비 순위 (1 = 1위, 같으면 같은 순위). 10분까지 살아 있던 팀끼리만 비교하고, 우리 팀이 그 전에 끝났거나 값이 없으면 null
+export function lead10(players, teamNumber) {
+  const T = new Map();
+  players.forEach(p => {
+    if (p.tk10 == null || !(p.playTime >= 600)) return;
+    T.set(p.teamNumber, Math.max(T.get(p.teamNumber) ?? 0, p.tk10));
+  });
+  if (!T.has(teamNumber)) return null;
+  const mine = T.get(teamNumber);
+  return 1 + [...T.values()].filter(v => v > mine).length;
+}
 export function attachDetail(n, players, charName) {
+  if (!players.length) return n; // 상세를 못 받았으면 전에 채운 값을 그대로 둔다
   const team = players.filter(p => p.teamNumber === n.teamNumber);
   const mates = team.filter(p => p.nickname !== n.nickname).map(p => charName(p.characterNum));
   n.mate1 = mates[0] || '';
@@ -210,5 +228,6 @@ export function attachDetail(n, players, charName) {
   n.mate3 = mates[2] || '';
   n.teamAvgRp = avg(team.map(p => p.rankPoint));
   n.lobbyAvgRp = avg(players.map(p => p.rankPoint));
+  n.lead10 = lead10(players, n.teamNumber);
   return n;
 }

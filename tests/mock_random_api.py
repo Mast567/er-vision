@@ -40,6 +40,17 @@ def new_game(nick, when):
     mates = [{'nickname': f'mate{R.randint(1, 9)}', 'teamNumber': g['teamNumber'], 'characterNum': R.randint(1, 30), 'rankPoint': R.randint(1000, 8000)} for _ in range(2)]
     others = [{'nickname': f'x{i}', 'teamNumber': (g['teamNumber'] % 8) + 1, 'characterNum': R.randint(1, 30), 'rankPoint': R.randint(1000, 8000)} for i in range(6)]
     g['_players'] = [{'nickname': nick, 'teamNumber': g['teamNumber'], 'characterNum': g['characterNum'], 'rankPoint': g['rankPoint']}] + mates + others
+    # 10분 팀 킬 순위 재료: 생존 시간과 분마다 쌓인 팀 킬(짧은 목록·빈 칸도 섞는다)
+    for p in g['_players']:
+        p['playTime'] = R.choice([R.randint(60, 599), R.randint(600, 1500)])
+        k = R.randint(0, 20)
+        p['totalTKPerMin'] = R.choice([sorted(R.randint(0, k) for _ in range(R.randint(10, 20))), [0, 1], []])
+    teams = {}
+    for p in g['_players']:
+        if p['playTime'] >= 600 and len(p['totalTKPerMin']) > 9:
+            teams[p['teamNumber']] = max(teams.get(p['teamNumber'], 0), p['totalTKPerMin'][9])
+    mine = teams.get(g['teamNumber'])
+    g['_lead10'] = None if mine is None else 1 + sum(v > mine for v in teams.values())
     return g
 
 
@@ -80,7 +91,8 @@ class H(http.server.BaseHTTPRequestHandler):
             if not p.startswith('/__'):   # 시험용 주소(/__calls 등)는 게임 API 호출 수에 넣지 않는다
                 STATE['calls'] += 1
             if p == '/__truth':
-                return self.send({n: [public(g) for g in L] for n, L in USERS.items()} | {'_detailOk': sorted(STATE['detail_ok']), '_detail404': sorted(STATE['detail_404'])})
+                lead = {str(g['gameId']): g['_lead10'] for L in USERS.values() for g in L}
+                return self.send({n: [public(g) for g in L] for n, L in USERS.items()} | {'_detailOk': sorted(STATE['detail_ok']), '_detail404': sorted(STATE['detail_404']), '_lead10': lead})
             if p == '/__calls':
                 return self.send({'calls': STATE['calls']})
             if p == '/__rotate':

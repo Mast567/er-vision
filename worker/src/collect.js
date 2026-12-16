@@ -159,7 +159,16 @@ export async function ownerRefresh(ctx, u) {
   );
   u.list_next = r.complete ? '' : (backfill ? BACKFILL : '') + String(r.next ?? '');
   u.last_fetch_ms = Date.now();
-  if (backfill && r.complete) u.data_v = DATA_V;
+  if (backfill && r.complete) {
+    u.data_v = DATA_V;
+    // 상세에서 얻는 칸(10분 팀 킬 순위)이 없는 최근 랭크 40판은 상세를 다시 받는다 (습관·상황 피드백이 최근 30판을 본다)
+    await db
+      .prepare(
+        "UPDATE u_games SET detail_done = 0 WHERE user_id = ? AND game_id IN (SELECT game_id FROM u_games WHERE user_id = ? AND mode = ? AND json_type(json, '$.lead10') IS NULL ORDER BY start_dtm DESC LIMIT 40)"
+      )
+      .bind(u.id, u.id, RANKED_MODE)
+      .run();
+  }
   await db
     .prepare('UPDATE users SET list_next = ?, last_fetch_ms = ?, data_v = ? WHERE id = ?')
     .bind(u.list_next, u.last_fetch_ms, u.data_v || 1, u.id)
