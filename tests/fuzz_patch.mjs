@@ -35,6 +35,7 @@ for (let i = 0; i < N; i++) {
     mate3: 'Z',
     teamAvgRp: int(0, 9000),
     lobbyAvgRp: int(0, 9000),
+    lead10: rnd() < 0.2 ? null : int(1, 8),
     killerChar: 'Blair',
     deathArea: 5,
     causeOfDeath: 'x',
@@ -53,12 +54,12 @@ bad = []
 for i, c in enumerate(cases):
     got = json.loads(db.execute("SELECT json_patch(json_remove(?, '$.killers', '$.victims'), ?)", (c['old'], c['patch'])).fetchone()[0])
     old, exp = json.loads(c['old']), c['expect']
-    for k in ['mate1', 'mate2', 'mate3', 'teamAvgRp', 'lobbyAvgRp']:
+    for k in ['mate1', 'mate2', 'mate3', 'teamAvgRp', 'lobbyAvgRp', 'lead10']:
         if got.get(k) != old.get(k): bad.append((i, '상세 칸 사라짐/바뀜', k))
     for k in ['killerChar', 'deathArea', 'causeOfDeath', 'gambitRp']:
         if k in got: bad.append((i, '옛 칸 남음', k))
     for k, v in exp.items():
-        if k in ['mate1', 'mate2', 'mate3', 'teamAvgRp', 'lobbyAvgRp']: continue
+        if k in ['mate1', 'mate2', 'mate3', 'teamAvgRp', 'lobbyAvgRp', 'lead10']: continue
         if v is None:
             if k in got: bad.append((i, 'null이어야 할 칸이 남음', k, got[k]))
         elif got.get(k) != v: bad.append((i, '목록 칸 값 다름', k, v, got.get(k)))
