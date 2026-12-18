@@ -203,15 +203,17 @@ function normGame_(g) {
     teamNumber: g.teamNumber, nickname: g.nickname,
     mode: g.matchingMode, teamMode: g.matchingTeamMode, victory: g.victory ? 1 : 0,
     premade: g.preMade == null ? null : Number(g.preMade),   // 같이 큐를 돌린 인원: 1 솔로, 2 듀오, 3 트리오, 4 (코발트) 풀파티
-    mate1: '', mate2: '', mate3: '', teamAvgRp: null, lobbyAvgRp: null
+    mate1: '', mate2: '', mate3: '', teamAvgRp: null, lobbyAvgRp: null, avgBasis: null
   };
 }
 function attachDetail_(n, det, charMap) {
   var team = det.filter(function (p) { return p.teamNumber === n.teamNumber; });
   var mates = team.filter(function (p) { return p.nickname !== n.nickname; }).map(function (p) { var c = charMap[String(p.characterNum)]; return c ? c.name : String(p.characterNum); });
   n.mate1 = mates[0] || ''; n.mate2 = mates[1] || ''; n.mate3 = mates[2] || '';
-  n.teamAvgRp = avg_(team.map(function (p) { return p.rankPoint; }));
-  n.lobbyAvgRp = avg_(det.map(function (p) { return p.rankPoint; }));
+  // 평균은 경기 전 RP(mmrBefore)로 잰다. rankPoint는 경기 후 RP라 그 판의 결과가 섞인다. 없으면 비운다
+  n.teamAvgRp = avg_(team.map(function (p) { return p.mmrBefore; }));
+  n.lobbyAvgRp = avg_(det.map(function (p) { return p.mmrBefore; }));
+  n.avgBasis = det.length ? 'before' : null;
   return n;
 }
 function num_(v) { var s = String(v == null ? '' : v); return /^\d+$/.test(s) ? Number(s) : null; }

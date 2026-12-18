@@ -4,7 +4,7 @@
 
 | 나온 것 | 쓰이는 곳 |
 |---|---|
-| 티어별 기준값, RP 공식(등수 점수·킬·어시·팀 전멸), 로비 보정, 전투 지표 퍼짐 | `js/insight.js` 의 `BENCH`, `combatSd`, `lobbyAdj` (손으로 옮김) |
+| 티어별 기준값, RP 공식 확인(등수 점수 + 킬 점수), 전투 지표 퍼짐 | `js/insight.js` 의 `BENCH`(`rankPts`·`elimPts`·`day1DownPts`·`breakPts`), `combatSd` (손으로 옮김) |
 | 실험체+무기 조합별 성향·지표 관계·빌드 | `data/charguide.json` (`bin/analyze_guide.py` 출력 `rel/charguide.json` 을 복사) |
 
 원자료(다른 선수의 경기 기록), 공식 데이터 표, 게임 이름표는 저장소에 올리지 않는다(`.gitignore`). 코드만 올린다. 다시 만들려면 아래 순서로 받아서 돌린다.
@@ -35,13 +35,32 @@ export ER_API_KEY=...   # 키는 직접 입력. 파일에 저장하지 않는다
 | 1 | `bin/sample.py` | 상위 랭커에서 시작해 여러 MMR 구간의 랭크 판 상세를 모은다 | `data/games.jsonl` |
 | 2 | `bin/refetch.py` | 같은 판을 다시 받아 시야·받은 피해·크레딧을 더한다 | `data/games2.jsonl` |
 | 3 | `bin/players.py` | 표본 선수 일부의 지난 시즌 통계 | `data/players.jsonl` |
-| 4 | `bin/analyze.py` | RP 공식, 티어별 손익분기·지표 중앙값 (화면에 출력) | — |
+| 4 | `bin/analyze.py` | RP 공식 확인(구간별 3점 이내 비율), 티어별 손익분기·지표 중앙값 (화면에 출력) | — |
 | 5 | `bin/build.py` | 분석용 표로 정리 | `rel/df.pkl` |
 | 6 | `bin/analyze_rel2.py`, `bin/kda.py` | 같은 등수·티어 안에서 지표 ↔ RP 관계, 부트스트랩 구간 | `rel/results2.json` |
 | 7 | `bin/combat.py`, `bin/trade_bench.py`, `bin/vision.py` | 전투 지표 퍼짐, 딜 교환비 기준, 시야 관계 (화면에 출력) | — |
 | 8 | `bin/export.py` | 관계도 보고서용 파일 | `rel/out/` |
 
 상위 랭커 비교(선택): `bin/sample_top.py` → `bin/analyze_top.py` → `bin/export_top.py`.
+
+게임 안 RP 공식(2026-12부터 이 공식을 쓴다):
+
+```
+게임 안 RP = 등수 점수 + 킬 점수 + 기타
+킬 점수   = 제거 단가 × teamElimination + 제거 단가 × 0.5 × teamDownCanEliminate
+          + 1일차 빈사 단가 × teamDownCanNotEliminate + 3 × breakCount
+```
+
+| 등수 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| 등수 점수 | 40 | 25 | 20 | 10 | 5 | 5 | 0 | 0 |
+| 제거 단가 | 10 | 9 | 8 | 7 | 6 | 6 | 4 | 4 |
+| 1일차 빈사 단가 | 3 | 3 | 3 | 3 | 2 | 2 | 2 | 2 |
+
+- `teamElimination` 은 팀 전멸 수가 아니라 우리 팀이 낸 **제거** 수다. 스크립트와 화면 모두 "제거"로 부른다.
+- 예전 스크립트는 킬·어시·제거 단가를 회귀로 맞췄다. 지금은 `analyze.py`·`analyze_rel2.py`·`analyze_top.py` 가 위 공식으로 계산하고, 남는 부분(기타)이 몇 %나 3점 안에 드는지 확인한다.
+- 재료 칸(`teamDownCanEliminate`·`teamDownCanNotEliminate`·`breakCount`)은 `sample_v2.py` 표본(`data/games_v2.jsonl`)에만 있다. `sample.py`·`refetch.py`·`sample_chars.py`·`sample_top.py`·`slim_v2.py` 의 `keep` 목록에는 없어서, 이 표본으로 돌리면 공식 확인과 킬 점수(`killPts`)를 비워 둔다.
+- 이 아래와 `rel/` 의 옛 결과 숫자는 옛 회귀 방식으로 낸 값이다. 다시 돌리기 전까지 그대로 둔다.
 
 ### 2. 실험체 가이드 (v0.7.4 ~ v0.7.5)
 

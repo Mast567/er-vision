@@ -177,6 +177,10 @@ class Run:
             if need_detail and g['gameId'] in ok_detail and not g.get('mate1'): bad.append('팀원 비어 있음')
             if need_detail and not g.get('mate1') and g['gameId'] not in gone_detail: bad.append('404 없이 팀원 비어 있음')
             if need_detail and g['gameId'] in ok_detail and g.get('lead10') != mt['_lead10'].get(str(g['gameId'])): bad.append('lead10')
+            # 팀·로비 평균: 경기 전 RP로 잰 것(avgBasis 'before')은 정답과 같고, 그렇지 않은 것은 비어 있어야 한다(옛 기준 값이 남으면 안 됨)
+            if g.get('avgBasis') == 'before':
+                if [g.get('teamAvgRp'), g.get('lobbyAvgRp')] != mt['_avg'].get(str(g['gameId'])): bad.append('팀·로비 평균')
+            elif g.get('teamAvgRp') is not None or g.get('lobbyAvgRp') is not None: bad.append('옛 기준 평균 남음')
             if bad:
                 self.problems.append(f"{where}: 경기 {g['gameId']} {','.join(bad)}")
                 if len(self.problems) > 30:
@@ -209,14 +213,19 @@ class Run:
             b = self.api(alice, 'bootstrap')['data']
             self.verify_games(b['games'], mine(nick_a, self.mock('/__truth')), '2단계 새 경기·UID 교체')
 
-            # 옛 형식으로 되돌린 뒤 다시 채우기
-            self.sql("UPDATE u_games SET json = json_set(json_remove(json, '$.weapon', '$.v', '$.killers'), '$.killerChar', 'X', '$.killers', json('{\"999\":9}'))")
+            # 옛 형식으로 되돌린 뒤 다시 채우기. 팀·로비 평균도 옛 기준(avgBasis 없음, 경기 후 RP로 잰 값)으로 되돌린다
+            self.sql("UPDATE u_games SET json = json_set(json_remove(json, '$.weapon', '$.v', '$.killers', '$.avgBasis'), '$.killerChar', 'X', '$.killers', json('{\"999\":9}'), '$.teamAvgRp', 1, '$.lobbyAvgRp', 2)")
             self.sql('UPDATE users SET data_v = 1')
             self.mock('/__rotate')
             n3, e3 = self.refresh_all(alice)
             b = self.api(alice, 'bootstrap')['data']
             self.verify_games(b['games'], mine(nick_a, self.mock('/__truth')), '3단계 다시 채우기')
             self.check(self.sql('SELECT data_v FROM users')[0]['data_v'] == DATA_V, f'3단계: data_v가 {DATA_V}가 아님')
+            # 최근 랭크 40판은 상세를 다시 받아 경기 전 RP 평균이 돼야 한다 (그 사이 상세가 404였던 판만 예외)
+            gone = set(self.mock('/__truth')['_detail404'])
+            recent = sorted([g for g in b['games'] if g.get('mode') == 3], key=lambda g: g['startDtm'], reverse=True)[:40]
+            miss = [g['gameId'] for g in recent if g.get('avgBasis') != 'before' and g['gameId'] not in gone]
+            self.check(not miss, f'3단계: 최근 랭크 판 상세를 다시 받지 않음 {miss[:5]}')
 
             # 정밀 분석 (B)
             r = self.api(alice, 'deep', nickname=nick_b)
@@ -259,7 +268,7 @@ class Run:
 
             # 8단계: 옛 형식 정밀 분석을 다시 모을 때 진행률(done ≤ total, 끝나면 done = total)
             self.sql("UPDATE cache_users SET data_v = 1")
-            self.sql("UPDATE cache_games SET json = json_remove(json, '$.v', '$.weapon')")
+            self.sql("UPDATE cache_games SET json = json_set(json_remove(json, '$.v', '$.weapon', '$.avgBasis'), '$.teamAvgRp', 1, '$.lobbyAvgRp', 2)")
             r = self.api(alice, 'deep', nickname=nick_b)
             self.check(r['ok'] and r['data'].get('status') in ('queued', 'running'), f'8단계: 다시 모으기가 시작되지 않음: {r}')
             last = None
@@ -277,6 +286,11 @@ class Run:
             d = self.api(alice, 'deep', nickname=nick_b)
             if d['ok'] and d['data'].get('status') == 'done':
                 self.verify_games(d['data']['games'], ranked(nick_b, self.mock('/__truth')), '8단계 다시 모은 정밀 분석')
+                # 다시 모을 때도 최근 40판은 상세를 다시 받는다 (그 사이 상세가 404였던 판만 예외)
+                gone = set(self.mock('/__truth')['_detail404'])
+                recent = sorted(d['data']['games'], key=lambda g: g['startDtm'], reverse=True)[:40]
+                miss = [g['gameId'] for g in recent if g.get('avgBasis') != 'before' and g['gameId'] not in gone]
+                self.check(not miss, f'8단계: 최근 판 상세를 다시 받지 않음 {miss[:5]}')
 
             # 9단계: 같은 사용자 갱신 + cron + 진행률 요청이 동시에 들어와도 중복·누락이 없어야 한다
             self.mock(f'/__add?nick={urllib.parse.quote(nick_a)}&n=23')

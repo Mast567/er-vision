@@ -68,9 +68,9 @@ export class ErApi {
   }
 }
 
-// 실제 API는 콜론 뒤에 공백을 둔다
+// 실제 API는 콜론 뒤에 공백을 둔다. rankPoint는 경기 후 RP(mmrAfter와 같음), mmrBefore는 경기 전 RP
 const PLAYER_RE =
-  /"(nickname|teamNumber|characterNum|rankPoint|playTime|totalTKPerMin)"\s*:\s*(?:"((?:[^"\\]|\\.)*)"|(-?\d+(?:\.\d+)?)|\[([^\]]*)\])/g;
+  /"(nickname|teamNumber|characterNum|rankPoint|mmrBefore|playTime|totalTKPerMin)"\s*:\s*(?:"((?:[^"\\]|\\.)*)"|(-?\d+(?:\.\d+)?)|\[([^\]]*)\])/g;
 export function extractPlayers(text) {
   const out = [];
   let cur = null,
@@ -99,7 +99,9 @@ const avg = arr => {
   return a.length ? Math.round(a.reduce((s, x) => s + x, 0) / a.length) : null;
 };
 
-export const DATA_V = 3; // 경기 모양이 바뀌면 올린다. 낮은 버전의 경기는 목록을 다시 받아 채운다.
+// 경기 모양이 바뀌면 올린다. 낮은 버전의 경기는 목록을 다시 받아 채운다.
+// 4: 팀·로비 평균 RP를 경기 전 RP로 잰다(avgBasis), 킬 점수 칸(teamDownCanEliminate·teamDownCanNotEliminate·breakCount) 추가
+export const DATA_V = 4;
 // API 값이 숫자가 아니어도(문자열·빈 값) 계산이 오염되지 않게 한다
 const toNum = v =>
   typeof v === 'number' ? (Number.isFinite(v) ? v : null) : typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v.trim()) ? Number(v) : null;
@@ -139,10 +141,14 @@ function gradeAvg(eg) {
 export function listFields(g) {
   const gain = z(g.mmrGainInGame),
     cost = z(g.mmrLossEntryCost);
-  const rp = opt(g.mmrAfter ?? g.rankPoint),
-    rpBefore = opt(g.mmrBefore);
-  // 실제 RP 변화: 경기 전후 RP가 있으면 그 차이(갬빗 포함), 없으면 게임 내 획득 + 입장료
-  const rpChange = rp !== null && rpBefore !== null ? rp - rpBefore : gain + cost;
+  const rpBefore = opt(g.mmrBefore);
+  let rp = opt(g.mmrAfter ?? g.rankPoint);
+  // 경기 후 RP가 0으로 비어 오는 판이 있다(랭크 판의 약 0.16%). 경기 전 RP + 게임 안 획득 + 입장료가 0보다 크면
+  // 진짜 0이 아니라 빈 값이다. 그 판의 실제 결과는 그 합이고, 다음 판의 경기 전 RP가 그 값과 맞는다
+  const blankAfter = rp === 0 && rpBefore !== null && rpBefore + gain + cost > 0;
+  if (blankAfter) rp = rpBefore + gain + cost;
+  // 실제 RP 변화: 경기 전후 RP가 있으면 그 차이(갬빗 포함), 없거나 경기 후 RP가 비었으면 게임 내 획득 + 입장료
+  const rpChange = !blankAfter && rp !== null && rpBefore !== null ? rp - rpBefore : gain + cost;
   const mode = toNum(g.matchingMode),
     cobalt = mode === 6;
   const phase = v => (cobalt ? z(v) : null);
@@ -169,7 +175,11 @@ export function listFields(g) {
     assists: z(g.playerAssistant),
     deaths: z(g.playerDeaths),
     teamKill: z(g.teamKill),
+    // 킬 점수 재료. teamElimination은 팀 전멸 수가 아니라 우리 팀이 낸 제거 수다
     teamElim: opt(g.teamElimination),
+    teamDownCanEliminate: opt(g.teamDownCanEliminate),
+    teamDownCanNotEliminate: opt(g.teamDownCanNotEliminate),
+    breakCount: opt(g.breakCount),
     clutch: opt(g.clutchCount),
     terminate: opt(g.terminateCount),
     killers: parseMap(g.deathDetails),
@@ -203,7 +213,8 @@ export function listFields(g) {
   };
 }
 // 경기 상세(/v1/games)에서만 얻는 칸. 새 경기는 빈 값으로 시작한다.
-const DETAIL_DEFAULTS = { mate1: '', mate2: '', mate3: '', teamAvgRp: null, lobbyAvgRp: null, lead10: null };
+// avgBasis: 팀·로비 평균 RP를 무엇으로 쟀나. 'before' = 경기 전 RP. 그 밖의 값(옛 경기)은 경기 후 RP로 잰 것이라 쓰지 않는다
+const DETAIL_DEFAULTS = { mate1: '', mate2: '', mate3: '', teamAvgRp: null, lobbyAvgRp: null, avgBasis: null, lead10: null };
 export const normGame = g => Object.assign(listFields(g), DETAIL_DEFAULTS);
 // 이미 저장된 경기를 새 모양으로 덮을 때 쓰는 JSON 패치. 상세에서 얻은 칸은 남기고, 지원이 끊긴 옛 칸은 지운다.
 export const listPatch = g =>
@@ -226,8 +237,10 @@ export function attachDetail(n, players, charName) {
   n.mate1 = mates[0] || '';
   n.mate2 = mates[1] || '';
   n.mate3 = mates[2] || '';
-  n.teamAvgRp = avg(team.map(p => p.rankPoint));
-  n.lobbyAvgRp = avg(players.map(p => p.rankPoint));
+  // 평균은 경기 전 RP로 잰다. rankPoint는 경기 후 RP라 그 판의 결과가 섞인다. 경기 전 RP가 없으면 비운다(rankPoint로 대신하지 않는다)
+  n.teamAvgRp = avg(team.map(p => p.mmrBefore));
+  n.lobbyAvgRp = avg(players.map(p => p.mmrBefore));
+  n.avgBasis = 'before';
   n.lead10 = lead10(players, n.teamNumber);
   return n;
 }

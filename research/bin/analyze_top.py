@@ -43,10 +43,19 @@ for k, n, s in M:
     row = {'key': k, 'metric': n, '상위 랭커': round(float(F[k].mean()), 3), '상위 로비 전체': round(float(T[k].mean()), 3)}
     for t in TIERS: row[t] = round(float(G[G.tier == t][k].mean()), 3)
     R['vsTier'].append(row)
-# (3) 상위 로비의 RP 공식과, 같은 등수 안 관계 (티어가 거의 같아 등수만 맞춘다)
-dm = pd.get_dummies(T['rank'], prefix='r', dtype=float); X = np.column_stack([dm.values, T[['playerKill', 'playerAssistant', 'elim']].fillna(0).values])
-b, *_ = np.linalg.lstsq(X, T.rpIn.values, rcond=None); res = T.rpIn - X @ b
-R['formula'] = {'rankPts': [round(float(v), 1) for v in b[:8]], 'kill': round(float(b[8]), 2), 'assist': round(float(b[9]), 2), 'elim': round(float(b[10]), 2), 'r2': round(float(1 - res.var() / T.rpIn.var()), 3),
+# (3) 상위 로비에서 RP 공식 확인과, 같은 등수 안 관계 (티어가 거의 같아 등수만 맞춘다)
+# 공식: 게임 안 RP = 등수 점수 + 킬 점수(제거·빈사·브레이크) + 기타 (js/insight.js BENCH와 같다). 재료 칸이 없는 표본은 확인하지 않는다
+RANK_PTS = [40, 25, 20, 10, 5, 5, 0, 0]; ELIM_PTS = [10, 9, 8, 7, 6, 6, 4, 4]; DAY1_PTS = [3, 3, 3, 3, 2, 2, 2, 2]; BREAK_PTS = 3
+KILL_COLS = ['teamElimination', 'teamDownCanEliminate', 'teamDownCanNotEliminate', 'breakCount']
+ri = T['rank'].astype(int).clip(1, 8) - 1
+if all(c in T for c in KILL_COLS):
+    ue, ud = ri.map(lambda k: ELIM_PTS[k]), ri.map(lambda k: DAY1_PTS[k])
+    killPts = ue * T.teamElimination + ue * 0.5 * T.teamDownCanEliminate + ud * T.teamDownCanNotEliminate + BREAK_PTS * T.breakCount
+else:
+    killPts = pd.Series(np.nan, index=T.index)
+res = T.rpIn - ri.map(lambda k: RANK_PTS[k]) - killPts; ok = res.notna()
+R['formula'] = {'rankPts': RANK_PTS, 'elimPts': ELIM_PTS, 'day1DownPts': DAY1_PTS, 'breakPts': BREAK_PTS, 'known': int(ok.sum()),
+                'within3': round(float((res[ok].abs() <= 3).mean()), 3) if ok.any() else None,
                 'entry': round(float(T.mmrLossEntryCost.mean()), 1)}
 def within(d, k, y):
     v, w = [], []

@@ -46,8 +46,12 @@ const Analysis = (() => {
         const killers = Object.entries(g.killers || {})
           .map(([code, n]) => ({ code: Number(code), name: charName(code, meta), n: Number(n) || 0 }))
           .sort((a, b) => b.n - a.n);
-        const rpChange = Number(g.rpChange) || 0;
-        return Object.assign({}, g, {
+        // 서버가 고치기 전에 저장된 판: 경기 후 RP가 0으로 비어 와 RP 변화가 "−경기 전 RP"로 들어가 있다.
+        // 경기 전 RP + 게임 안 획득 + 입장료가 0보다 크면 진짜 0이 아니므로 게임 안 획득 + 입장료로 바로잡는다
+        const inGame = (Number(g.rpGain) || 0) + (Number(g.entryCost) || 0);
+        const blankAfter = g.rp === 0 && g.rpBefore > 0 && g.rpBefore + inGame > 0;
+        const rpChange = blankAfter ? inGame : Number(g.rpChange) || 0;
+        return Object.assign({}, g, blankAfter ? { rp: g.rpBefore + inGame } : {}, {
           mode,
           modeName: MODE_NAME[mode] || '모드' + mode,
           seasonId,

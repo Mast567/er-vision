@@ -183,7 +183,6 @@ const CharGuide = (() => {
     return { me, bench: b, tips: out.slice(0, 5) };
   }
   // ---- 플레이 리포트: 내 판을 같은 캐릭터·같은 구간 선수와 견줘 "어떻게 플레이하고, 그래서 RP가 어떻게 됐고, 무엇을 바꾸면 되나"
-  const PTS = [71.4, 38.8, 28.2, 14.0, 4.0, 5.1, -1.4, 0.8];
   // 지표마다: 이름, 형식, 높을 때·낮을 때 문장(스타일), 할 일(플러스 판 쪽으로)
   const DIM = {
     kpm: {
@@ -259,10 +258,6 @@ const CharGuide = (() => {
       vpm: m(g => (g.vision == null ? null : per(g, g.vision))),
       trade: sumT ? sumD / sumT : null,
       early: m(g => (g.early ? 1 : 0)),
-      rankPts: m(g => PTS[(g.gameRank || 8) - 1]),
-      killPts: m(g => (g.kills || 0) * 2.42),
-      astPts: m(g => (g.assists || 0) * 2.56),
-      elimPts: m(g => (g.teamElim == null ? null : g.teamElim * 6.09)),
       entry: m(g => g.entryCost),
       net: m(g => g.rpChange)
     };
@@ -305,22 +300,10 @@ const CharGuide = (() => {
       .filter(x => Math.abs(x.z) >= 0.15 && Math.abs(x.t) >= 1)
       .sort((a, b) => Math.abs(b.t) - Math.abs(a.t))
       .slice(0, 4);
-    // 결론: 판당 RP와 그 구성. 같은 구간 이 캐릭터 평균과의 차이가 가장 큰 부분
-    const parts = [
-      ['등수 점수', 'rankPts'],
-      ['킬·어시 점수', null],
-      ['팀 전멸 점수', 'elimPts'],
-      ['입장료', 'entry']
-    ]
-      .map(([name, k]) => {
-        const mine = k ? me[k] : me.killPts + me.astPts,
-          avg = k ? P.all[k] : P.all.killPts + P.all.astPts;
-        return { name, mine, avg, diff: mine == null || avg == null ? null : mine - avg };
-      })
-      .filter(x => x.diff != null);
-    // 가장 큰 차이는 플레이로 바꿀 수 있는 것(등수·킬어시·팀 전멸) 중에서. 입장료는 티어에 따라 정해진다
-    const main = parts.filter(x => x.name !== '입장료').sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))[0];
-    out.verdict = { net: me.net, avgNet: P.all.net, parts, main };
+    // 결론: 판당 RP를 같은 구간 이 캐릭터 평균과 견준다.
+    // 점수 구성(등수·킬·어시·팀 전멸) 비교는 숨긴다. data/charguide.json이 옛 공식(킬·어시 단가, teamElimination을
+    // 팀 전멸로 본 값)으로 만들어졌다. 새 공식(등수 점수 + 킬 점수)으로 가이드를 다시 만들면 되살린다
+    out.verdict = { net: me.net, avgNet: P.all.net };
     // 할 일: 올리는 판의 특징 중 내가 마이너스 판 쪽에 있는 것
     out.actions = out.recipe
       .filter(r => me[r.k] != null)
@@ -344,18 +327,6 @@ const CharGuide = (() => {
       .filter(x => x.bad === true && ACT_EXTRA[x.k] && !out.actions.some(a => a.k === x.k))
       .forEach(x => out.actions.unshift({ k: x.k, text: ACT_EXTRA[x.k], me: x.me, plus: x.avg, target: 'avg' }));
     out.actions = out.actions.slice(0, 4);
-    // 결론과 스타일 잇기: 등수 점수를 잃는데 초반 탈락·초반 데스가 많으면 그 때문이라고 말한다
-    const bad = k => (out.style || []).some(x => x.k === k && x.bad === true);
-    if (main && main.name === '등수 점수' && main.diff < 0)
-      out.verdict.why = bad('early')
-        ? '10분 안에 끝나는 판이 많아 등수 점수를 잃고 있습니다.'
-        : bad('d1')
-          ? '초반에 자주 죽어 등수 점수를 잃고 있습니다.'
-          : bad('trade')
-            ? '교전에서 받는 피해가 많아 끝까지 살아남지 못하는 판이 많습니다.'
-            : null;
-    if (main && main.name === '킬·어시 점수' && main.diff < 0)
-      out.verdict.why = (out.style || []).some(x => x.k === 'kpm' && x.z < 0) ? '교전 참여가 적어 킬·어시 점수가 덜 쌓입니다.' : null;
     out.keep = out.recipe.filter(r => me[r.k] != null && (me[r.k] - r.minus) / (r.plus - r.minus) >= 0.8).map(r => r.k);
     return out;
   }
@@ -507,8 +478,21 @@ const CharGuide = (() => {
       ['mpm', 0.48, '앞선 뒤에도 이동하면서 사냥을 이어가 성장 유지하기'],
       ['trade', 0.19, '유리할 때 무리한 맞딜 대신 끊어 치고 빠지기']
     ],
-    general: '앞선 뒤에는 바로 다음 싸움보다 템 업그레이드·사냥으로 정비 먼저'
+    general: '앞선 뒤에는 바로 다음 싸움보다 템 업그레이드·사냥으로 정비 먼저',
+    // 앞선 판이 몇 판뿐이라 보통 비율보다 조금 많은 정도는 운으로도 흔하다(평균대로 해도 20~60%가 넘는다).
+    // 그래서 같은 구간 보통 비율로 이만큼 이상 역전당할 확률(한쪽 이항검정)이 10% 이하일 때만 짚는다
+    alpha: 0.1
   };
+  // 이항분포 위쪽 꼬리: n판 중 k판 이상일 확률 (판마다 확률 p)
+  function binomTail(k, n, p) {
+    let s = 0,
+      c = 1; // C(n, j)
+    for (let j = 0; j <= n; j++) {
+      if (j >= k) s += c * p ** j * (1 - p) ** (n - j);
+      c = (c * (n - j)) / (j + 1);
+    }
+    return s;
+  }
   function comeback(R, rp, d = data, opts = {}) {
     const L = R.slice(-(opts.window || 30)),
       band = bandOf(rp);
@@ -516,6 +500,7 @@ const CharGuide = (() => {
     const lost = leads.filter(g => Number(g.gameRank) >= 5);
     const base = COMEBACK.rate[band] ?? COMEBACK.rate.high;
     if (leads.length < (opts.minLeads || 4) || lost.length < 2 || lost.length / leads.length <= base) return null;
+    if (binomTail(lost.length, leads.length, base) > COMEBACK.alpha) return null;
     const ctx = { curve: d && d.gearCurve ? d.gearCurve[band] || d.gearCurve.high : null };
     const causes = [];
     // 역전당한 판이 몇 판뿐이라 우연과 구분되는 차이만 원인으로 짚는다: 판마다 표준편차로 나눈 값의 평균이

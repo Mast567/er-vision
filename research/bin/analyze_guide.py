@@ -33,8 +33,18 @@ d['kda'] = d.KA / d.D.clip(lower=1)
 d['mpm'] = d.mon / d.mins
 d['kpm'] = d.KA / d.mins; d['killShare'] = d.K / d.KA.replace(0, np.nan); d['kp'] = d.KA / d.teamKill.replace(0, np.nan)
 d['net'] = d.mmrGain; d['entry'] = d.mmrLossEntryCost; d['plus'] = d.mmrGain > 0
-PTS = [71.4, 38.8, 28.2, 14.0, 4.0, 5.1, -1.4, 0.8]   # 등수 점수 (지표 관계도 실측)
-d['rankPts'] = d['rank'].map(lambda r: PTS[int(r) - 1]); d['killPts'] = d.K * 2.42; d['astPts'] = d.A * 2.56; d['elimPts'] = d.teamElimination.fillna(0) * 6.09
+# 게임 안 RP = 등수 점수 + 킬 점수(제거·빈사·브레이크) + 기타 (js/insight.js BENCH와 같은 공식). 표는 1~8등 순서
+RANK_PTS = [40, 25, 20, 10, 5, 5, 0, 0]; ELIM_PTS = [10, 9, 8, 7, 6, 6, 4, 4]; DAY1_PTS = [3, 3, 3, 3, 2, 2, 2, 2]; BREAK_PTS = 3
+KILL_COLS = ['teamElimination', 'teamDownCanEliminate', 'teamDownCanNotEliminate', 'breakCount']
+_ri = d['rank'].astype(int).clip(1, 8) - 1
+d['rankPts'] = _ri.map(lambda k: RANK_PTS[k])
+if all(c in d for c in KILL_COLS):
+    _ue, _ud = _ri.map(lambda k: ELIM_PTS[k]), _ri.map(lambda k: DAY1_PTS[k])
+    d['killPts'] = _ue * d.teamElimination + _ue * 0.5 * d.teamDownCanEliminate + _ud * d.teamDownCanNotEliminate + BREAK_PTS * d.breakCount
+else:   # 재료 칸을 모으지 않은 표본(sample_chars.py의 keep 목록에 없음)은 킬 점수를 비워 둔다
+    print('주의: 표본에 킬 점수 재료 칸(' + ', '.join(KILL_COLS) + ')이 없어 killPts를 비워 둔다')
+    d['killPts'] = np.nan
+mean_or_none = lambda s, nd: None if s.dropna().empty else round(float(s.mean()), nd)
 team = ['gameId', 'teamNumber']
 d['heal'] = num('teamRecover'); d['cc'] = num('ccTimeToPlayer')
 for c, s_ in [('dmg', 'dmgS'), ('taken', 'takenS'), ('KA', 'kaS'), ('vision', 'visS'), ('heal', 'healS'), ('cc', 'ccS')]:
@@ -105,7 +115,7 @@ STYLE = ['dpm', 'kpm', 'k1', 'd1', 'killShare', 'mpm', 'vpm', 'kp', 'early', 'mi
 def stylemeans(s):
     o = {k: (None if s[k].dropna().empty else round(float(s[k].mean()), 3)) for k in STYLE}
     o['trade'] = round(float(s.dmg.sum() / max(1, s.taken.sum())), 3)
-    for k in ['rankPts', 'killPts', 'astPts', 'elimPts', 'entry', 'net']: o[k] = round(float(s[k].mean()), 2)
+    for k in ['rankPts', 'killPts', 'entry', 'net']: o[k] = mean_or_none(s[k], 2)
     o['n'] = int(len(s)); return o
 def play(g):
     out = {}
@@ -135,7 +145,7 @@ def entry(g, a, with_weapons=False):
         'perf': {'avgRank': round(float(g['rank'].mean()), 2), 'rankRel': round(float(g.rankRel.mean()), 2), 'rpInRel': round(float(g.rpInRel.mean()), 1), 'winRel': round(float(g.winRel.mean()), 3),
                  'top3Rel': round(float(g.top3Rel.mean()), 3), 'earlyRel': round(float(g.earlyRel.mean()), 3), 'rankSe': round(float(SD_RANK / np.sqrt(n)), 2)},
         'drivers': drv, 'bench': bench, 'play': play(g),
-        'source': {k: round(float(g[k].mean()), 1) for k in ['rankPts', 'killPts', 'astPts', 'elimPts']},
+        'source': {k: mean_or_none(g[k], 1) for k in ['rankPts', 'killPts']},
         'close': round(float(g.win.sum() / max(1, g.top3.sum())), 3), 'early': round(float(g.early.mean()), 3),
         'cores': build(g, 'traitFirstCore'), 'tactical': build(g, 'tacticalSkillGroup'), 'areas': build(g, 'placeOfStart', 25)}
     if with_weapons: e['weapons'] = build(g, 'bestWeapon')
@@ -158,7 +168,7 @@ for c, g in d.groupby('char'):
 combos = [(c, w) for c, g in d.groupby('char') for w, gw in g.groupby('wpn') if len(gw) >= COMBO_MIN]
 PM = d.set_index(['char', 'wpn'])[PROFILE].groupby(level=[0, 1]).mean().loc[combos]
 OUT['profileStats'] = {k: {'mean': round(float(PM[k].mean()), 4), 'sd': round(float(PM[k].std()), 4)} for k in PROFILE}
-OUT['overall'] = {'source': {k: round(float(d[k].mean()), 1) for k in ['rankPts', 'killPts', 'astPts', 'elimPts']}, 'close': round(float(d.win.sum() / d.top3.sum()), 3), 'early': round(float(d.early.mean()), 3)}
+OUT['overall'] = {'source': {k: mean_or_none(d[k], 1) for k in ['rankPts', 'killPts']}, 'close': round(float(d.win.sum() / d.top3.sum()), 3), 'early': round(float(d.early.mean()), 3)}
 OUT['overallDrivers'] = {k: (None if v[0] is None else round(v[0], 2)) for k, v in drivers(d).items()}
 OUT['archDrivers'] = {a: {k: (None if v[0] is None else round(v[0], 2)) for k, v in dd.items()} for a, dd in archD.items()}
 if GEAR_CURVE: OUT['gearCurve'] = GEAR_CURVE

@@ -39,23 +39,25 @@
     if (!g.kills && g.gameRank !== 1) out.push(['bad', '킬 0']);
     if (gap != null && gap <= -200) out.push(['bad', `로비 열세 ${sgn(gap)}`]);
     if (gap != null && gap >= 200) out.push(['good', `로비 우세 ${sgn(gap)}`]);
-    if ((g.teamElim || 0) >= 3) out.push(['good', `팀 전멸 ${g.teamElim}`]);
+    // 제거(teamElimination)는 팀 전멸 수가 아니라 우리 팀이 낸 제거 수다.
+    // 2026-12 4,000판: 팀 판당 평균 3.7(RP 7,000 이상 4.0), 8 이상은 약 18%
+    if ((g.teamElim || 0) >= 8) out.push(['good', `제거 ${g.teamElim}`]);
     if (g.hour >= 1 && g.hour < 6) out.push(['', '새벽']);
     return out;
   }
   const rankClass = r => (r === 1 ? 'r-gold' : r <= 3 ? 'r-top' : r >= 7 ? 'r-low' : 'r-mid');
   const barClass = g => (g.gameRank === 1 ? 'gold' : g.mode === 3 ? (g.rpChange >= 0 ? 'pos' : 'neg') : g.gameRank <= 3 ? 'pos' : 'mid');
 
-  // ---- 이 판 해설 (랭크): 게임 안 RP를 등수·킬·팀 전멸로 나누고 입장료를 뺀다
+  // ---- 이 판 해설 (랭크): 게임 안 RP를 등수 점수·킬 점수(제거·빈사·브레이크)·기타로 나누고 입장료를 뺀다
   function explainBox(g) {
     if (g.mode !== 3 || g.rpGain == null) return null;
     const e = Insight.explain(g),
       { tier, tb } = benchOf(g),
       be = Insight.breakEvenRank(tb),
       gap = lobbyGap(g);
-    const parts = [`등수 점수 ${Math.round(e.rank)}`, `킬·어시 ${Math.round(e.combat)}`].concat(
-      e.elim == null ? [] : [`팀 전멸 ${Math.round(e.elim)}`],
-      e.lobby == null ? [] : [`로비 보정 ${sgn(e.lobby)}`],
+    // 킬 점수 재료가 없는 옛 경기는 킬 점수를 빼고 그 몫이 기타에 들어간다
+    const parts = [`등수 점수 ${Math.round(e.rank)}`].concat(
+      e.kill == null ? [] : [`킬 점수 ${Math.round(e.kill)}`],
       Math.abs(e.other) >= 3 ? [`기타 ${sgn(e.other)}`] : []
     );
     const lines = [
@@ -74,7 +76,7 @@
       why.push(`이 등수에서 플러스가 되려면 킬·어시가 약 ${Math.ceil(-g.rpChange / 2.5)}개 더 필요했습니다.`);
     if (g.rpChange < 0 && g.gameRank > be) why.push(`${be}등 안에 들었다면 평균 ${sgn(tb.rankNet[be - 1])} 이상이었습니다.`);
     if (gap != null) why.push(`우리 팀이 로비 평균보다 ${sgn(gap)}, 이런 로비의 기대 등수는 ${Insight.lobbyExpect(gap)}등입니다.`);
-    if (g.early) why.push('10분 안에 끝난 판입니다. 7·8등의 절반이 이런 판입니다.');
+    if (g.early) why.push('10분 안에 끝난 판입니다. 7·8등의 약 60%가 이런 판입니다.'); // 2026-12 4,000판: 60.7%
     lines.push(el('p', { class: 'mu' }, why.join(' ')));
     return el('div', { class: 'explain' }, [el('b', { class: 'explain-title' }, '이 판 해설')].concat(lines));
   }
@@ -101,7 +103,7 @@
         '전투',
         [
           ['K / A / D', `${g.kills} / ${g.assists} / ${g.deaths}`],
-          ['팀 킬 · 팀 전멸', `${g.teamKill} · ${g.teamElim ?? '-'}`],
+          ['팀 킬 · 제거', `${g.teamKill} · ${g.teamElim ?? '-'}`],
           ['생존', `${fmtN(g.surviveMin, 1)}분 / 경기 ${fmtN(g.durationMin, 1)}분`],
           ['가한 / 받은 피해', `${fmtI(g.dmgDealt)} / ${fmtI(g.dmgTaken)}`],
           ['딜 교환', dr == null ? '-' : fmtN(dr)],

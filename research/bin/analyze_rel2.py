@@ -1,7 +1,7 @@
 import pandas as pd, numpy as np, json
 df = pd.read_pickle('rel/df.pkl'); rng = np.random.default_rng(11)
 df['elim'] = df.teamElimination.fillna(0); df['logm'] = np.log(df.mins.clip(lower=0.5))
-names = {'rp':'RP 변화','rpIn':'게임 안 RP','rank':'등수(좋을수록 +)','mins':'생존 시간','K':'킬','A':'어시','D':'데스','KA':'킬+어시','teamKill':'팀 킬','elim':'팀 전멸','KP':'킬 관여율',
+names = {'rp':'RP 변화','rpIn':'게임 안 RP','rank':'등수(좋을수록 +)','mins':'생존 시간','K':'킬','A':'어시','D':'데스','KA':'킬+어시','teamKill':'팀 킬','elim':'제거','KP':'킬 관여율',
          'dmg':'딜량','dpm':'분당 딜','taken':'받은 피해','trade':'딜 교환비','vision':'시야','vpm':'분당 시야','credits':'크레딧','k1':'초반 킬','d1':'초반 데스','teamGap':'팀−로비 MMR'}
 df['rankGood'] = 9 - df['rank']
 R = {}
@@ -36,15 +36,23 @@ R['rows'] = [{'key': k, 'name': names[k],
   'toKA': None if k in ('K','A','KA') else round(within(df, k, 'KA'), 2), 'toKACI': ci(k, 1),
   'toRank': round(intier(df, k), 2), 'toRankCI': ci(k, 2),
   'toSurv': round(intier(df, k, 'mins'), 2)} for k in keys]
-# 4. 게임 안 RP 공식 확인 (등수 고정 회귀) + 남은 부분
-dm = pd.get_dummies(df['rank'], prefix='r', dtype=float)
-X = np.column_stack([dm.values, df[['K','A','elim']].values]); b, *_ = np.linalg.lstsq(X, df.rpIn.values, rcond=None)
-res = df.rpIn - X @ b
-R['formula'] = {'rankPts': [round(float(v), 1) for v in b[:8]], 'kill': round(float(b[8]), 2), 'assist': round(float(b[9]), 2), 'elim': round(float(b[10]), 2),
-  'r2': round(float(1 - res.var() / df.rpIn.var()), 3), 'residSd': round(float(res.std()), 1),
-  'residVsGap': round(float(res.rank().corr(df.teamGap.rank())), 2)}
+# 4. 게임 안 RP 공식 확인: 등수 점수 + 킬 점수(제거·빈사·브레이크) + 기타 (js/insight.js BENCH와 같은 공식). 남은 부분 = 기타
+RANK_PTS = [40, 25, 20, 10, 5, 5, 0, 0]; ELIM_PTS = [10, 9, 8, 7, 6, 6, 4, 4]; DAY1_PTS = [3, 3, 3, 3, 2, 2, 2, 2]; BREAK_PTS = 3
+KILL_COLS = ['teamElimination', 'teamDownCanEliminate', 'teamDownCanNotEliminate', 'breakCount']
+ri = df['rank'].astype(int).clip(1, 8) - 1
+if all(c in df for c in KILL_COLS):
+    ue, ud = ri.map(lambda k: ELIM_PTS[k]), ri.map(lambda k: DAY1_PTS[k])
+    killPts = ue * df.teamElimination + ue * 0.5 * df.teamDownCanEliminate + ud * df.teamDownCanNotEliminate + BREAK_PTS * df.breakCount
+else:   # 재료 칸이 없는 표본(옛 300판)은 공식을 확인하지 않는다
+    killPts = pd.Series(np.nan, index=df.index)
+res = df.rpIn - ri.map(lambda k: RANK_PTS[k]) - killPts
+ok = res.notna()
+R['formula'] = {'rankPts': RANK_PTS, 'elimPts': ELIM_PTS, 'day1DownPts': DAY1_PTS, 'breakPts': BREAK_PTS, 'known': int(ok.sum()), 'rows': int(len(df)),
+  'within3': round(float((res[ok].abs() <= 3).mean()), 3) if ok.any() else None,
+  'residMeanAbs': round(float(res[ok].abs().mean()), 2) if ok.any() else None, 'residSd': round(float(res[ok].std()), 1) if ok.any() else None,
+  'residVsGap': round(float(res[ok].rank().corr(df.teamGap[ok].rank())), 2) if ok.any() else None}
 gb = pd.cut(df.teamGap, [-5000, -300, -100, 100, 300, 5000], labels=['−300 아래','−300~−100','−100~+100','+100~+300','+300 위'])
-R['gapAdj'] = [{'label': str(l), 'resid': round(float(res[gb == l].mean()), 1), 'n': int((gb == l).sum())} for l in gb.cat.categories]
+R['gapAdj'] = [{'label': str(l), 'resid': round(float(res[ok & (gb == l)].mean()), 1) if (ok & (gb == l)).any() else None, 'n': int((ok & (gb == l)).sum())} for l in gb.cat.categories]
 # 5. 팀 단위: 경기 전·초반 정보만으로 등수 (생존 결과가 섞이지 않은 것)
 T = df.groupby(['gameId','teamNumber']).agg(rank=('rank','first'), gap=('teamGap','first'), premade=('preMade','max'), k1=('k1','sum'), d1=('d1','sum'),
      dmg=('dmg','sum'), taken=('taken','sum'), vision=('vision','sum'), mins=('mins','max'), tier=('tier','first')).reset_index()

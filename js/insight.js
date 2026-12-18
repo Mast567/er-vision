@@ -1,25 +1,34 @@
 /* 평가 기준과 진단 (랭크 전용).
    기준값은 2026-11-25 실측: 랭크 경기 300판(선수 기록 6,906줄)과 선수 132명의 시즌 12 공식 통계.
+   10분 안 탈락 비율·등수별 평균 RP 변화(rankNet)·로비 기대 등수(lobbyRank)는 2026-12-15에 이번 시즌 랭크 4,000판
+   (선수 기록 91,901줄, research/data/games_v2.jsonl)으로 다시 쟀다.
    시즌이 바뀌거나 점수 규칙이 바뀌면 같은 방법으로 다시 재서 BENCH만 바꾼다. 근거: "ER Vision 평가 기준" 문서. */
 /* exported Insight */
 const Insight = (() => {
   const BENCH = {
     measuredAt: '2026-11-25',
-    // 게임 안 점수: 등수 점수(킬 0 기준) + 킬·어시·팀 전멸 1회당 점수
-    rankPts: [71, 39, 28, 14, 4, 5, -1, 1],
-    perKill: 2.4,
-    perAssist: 2.6,
-    perElim: 6.1,
-    // 티어별: 입장료, 선수 한 판 평균 킬·어시·팀 전멸, 10분 안 탈락 비율, 등수별 평균 RP 변화
+    remeasuredAt: '2026-12-15', // early·rankNet·lobbyRank
+    // 게임 안 RP = 등수 점수 + 킬 점수 + 기타. 표는 1~8등 순서
+    // 킬 점수 = 제거 단가 × 제거(teamElimination) + 제거 단가 × 0.5 × 제거 가능 빈사(teamDownCanEliminate)
+    //   + 1일차 빈사 단가 × 제거 불가 빈사(teamDownCanNotEliminate) + 3 × 브레이크(breakCount)
+    // 시즌 13 랭크 814판(RP 4,650~10,178)으로 확인: 평균 오차 0.85, 94%가 3점 이내. 남는 차이(주로 1등 +10·+20·+30, 원인 모름)는 기타
+    // 2026-12 4,000판(research/data/games_v2.jsonl)으로 다시 보면 3점 이내가 RP 7,000 이상 93%, 4,650~7,000 78%, 4,650 미만 59%.
+    //   낮은 RP일수록 같은 팀 안에서도 사람마다 다른 배율이 붙어 기타가 커진다
+    rankPts: [40, 25, 20, 10, 5, 5, 0, 0],
+    elimPts: [10, 9, 8, 7, 6, 6, 4, 4],
+    day1DownPts: [3, 3, 3, 3, 2, 2, 2, 2],
+    breakPts: 3,
+    // 티어별: 입장료, 선수 한 판 평균 킬·어시, 10분 안 탈락 비율, 등수별 평균 RP 변화
+    // (10분 안 탈락·등수별 평균 RP 변화는 2026-12-15 4,000판. 예전 300판 값은 아이언 탈락 0.26·메테오라이트 4등 −2 등이 어긋나 있었다)
     tiers: {
-      iron: { entry: 0, kills: 2.38, assists: 3.17, elim: 3.02, early: 0.26, rankNet: [214, 103, 75, 50, 29, 17, 11, 6] },
-      bronze: { entry: 12, kills: 2.55, assists: 3.34, elim: 3.36, early: 0.242, rankNet: [166, 86, 59, 35, 17, 6, -2, -6] },
-      silver: { entry: 22, kills: 2.48, assists: 3.4, elim: 3.42, early: 0.247, rankNet: [158, 68, 49, 26, 4, 1, -13, -16] },
-      gold: { entry: 30, kills: 2.88, assists: 3.67, elim: 3.52, early: 0.188, rankNet: [135, 65, 38, 18, -9, -8, -20, -24] },
-      platinum: { entry: 40, kills: 3.14, assists: 4.03, elim: 4.16, early: 0.156, rankNet: [129, 49, 37, 8, -10, -15, -26, -31] },
-      diamond: { entry: 49, kills: 3.28, assists: 4.12, elim: 3.98, early: 0.096, rankNet: [126, 54, 32, 7, -13, -20, -35, -37] },
-      meteorite: { entry: 54, kills: 3.22, assists: 4.2, elim: 3.87, early: 0.108, rankNet: [115, 57, 29, -2, -16, -28, -42, -42] },
-      mithril: { entry: 58, kills: 4.43, assists: 4.25, elim: 4.09, early: 0.136, rankNet: [108, 58, 26, -5, -27, -33, -51, -57] }
+      iron: { entry: 0, kills: 2.38, assists: 3.17, early: 0.342, rankNet: [204, 104, 75, 46, 27, 22, 9, 7] },
+      bronze: { entry: 12, kills: 2.55, assists: 3.34, early: 0.27, rankNet: [174, 88, 60, 36, 17, 10, -1, -2] },
+      silver: { entry: 22, kills: 2.48, assists: 3.4, early: 0.22, rankNet: [152, 72, 47, 23, 7, 2, -11, -12] },
+      gold: { entry: 30, kills: 2.88, assists: 3.67, early: 0.184, rankNet: [143, 67, 40, 16, -3, -10, -21, -24] },
+      platinum: { entry: 40, kills: 3.14, assists: 4.03, early: 0.149, rankNet: [125, 58, 31, 7, -11, -17, -29, -31] },
+      diamond: { entry: 49, kills: 3.28, assists: 4.12, early: 0.118, rankNet: [120, 56, 25, 5, -16, -24, -36, -38] },
+      meteorite: { entry: 54, kills: 3.22, assists: 4.2, early: 0.106, rankNet: [113, 53, 25, 1, -19, -27, -42, -45] },
+      mithril: { entry: 58, kills: 4.43, assists: 4.25, early: 0.103, rankNet: [101, 48, 21, -5, -26, -33, -48, -49] }
     },
     // 선수 분포(30판 이상, 시즌 12): 하위 10% · 하위 25% · 가운데 · 상위 25% · 상위 10% (좋은 쪽이 오른쪽)
     players: {
@@ -28,15 +37,17 @@ const Insight = (() => {
       avgRank: [4.59, 4.43, 4.26, 4.02, 3.91],
       avgKills: [2.0, 2.4, 3.1, 3.7, 4.3]
     },
-    // 우리 팀 평균 MMR − 로비 평균 MMR → 기대 평균 등수
+    // 우리 팀 평균 MMR − 로비 평균 MMR(둘 다 경기 전) → 기대 평균 등수. 2026-12-15 4,000판·팀 30,634개
+    // (예전 300판 표는 +200~300 칸이 +100~200보다 나빠 순서가 뒤집혀 있었다)
+    // 서버가 저장하는 teamAvgRp·lobbyAvgRp도 경기 전 RP로 잰다(avgBasis 'before'). 옛 기준(경기 후 RP) 값은 서버가 비운다
     lobbyRank: [
-      [-200, 4.73],
-      [-100, 4.7],
-      [0, 4.44],
-      [100, 4.26],
-      [200, 4.06],
-      [300, 4.31],
-      [Infinity, 3.86]
+      [-200, 4.81],
+      [-100, 4.59],
+      [0, 4.38],
+      [100, 4.3],
+      [200, 4.18],
+      [300, 4.04],
+      [Infinity, 3.73]
     ],
     sd: { rank: 2.22, rp: 60.8 },
     // 티어별 한 판 전투 기록 (같은 300판 표본). ka 킬+어시 · deaths 데스 · kda (킬+어시)÷데스 · kp 킬 관여율(킬+어시 ÷ 팀 킬)
@@ -154,15 +165,7 @@ const Insight = (() => {
     // 킬 관여율은 선수 사이 분포 자료가 없어 ±4%p·±8%p (추정 기준)
     // 분당 딜은 선수 사이 분포 자료가 없어 킬+어시와 같은 폭(추정 기준)
     combatSteps: { ka: [0.1, 0.2], deaths: [0.1, 0.2], kda: [0.12, 0.25], kp: [0.04, 0.08], dpm: [0.1, 0.2] },
-    combatSd: { ka: 4.6, deaths: 1.45, dpm: 380.7 },
-    // 로비 보정: 우리 팀 평균 MMR − 로비 평균 → 공식(등수·킬·어시·팀 전멸)으로 설명 못 한 게임 안 RP의 평균 (2026-11-29, 6,906줄)
-    lobbyAdj: [
-      [-300, 2.8],
-      [-100, 1.4],
-      [100, 0.7],
-      [300, -0.5],
-      [Infinity, -7.4]
-    ]
+    combatSd: { ka: 4.6, deaths: 1.45, dpm: 380.7 }
   };
   const tierCombat = tierName => BENCH.combat[TIER_KEY[tierName]] || BENCH.combat.diamond;
   const TIER_KEY = {
@@ -230,23 +233,27 @@ const Insight = (() => {
     return { level, label: LEVELS[level], sure, err };
   }
 
-  // ---- 판 하나 풀어 보기: 게임 안 RP = 등수 점수 + 킬·어시 + 팀 전멸 + 기타(보정)
-  const lobbyAdjOf = gap => (gap == null ? null : BENCH.lobbyAdj.find(([lim]) => gap < lim)[1]);
+  // ---- 판 하나 풀어 보기: 게임 안 RP = 등수 점수 + 킬 점수(제거·빈사·브레이크) + 기타
+  const rankIdx = g => Math.min(Math.max((g.gameRank || 8) - 1, 0), 7);
+  // 재료 칸이 하나라도 없는 옛 경기는 null(0이 아니라 모름). 그 몫은 기타에 들어간다
+  function killPtsOf(g) {
+    if (g.teamElim == null || g.teamDownCanEliminate == null || g.teamDownCanNotEliminate == null || g.breakCount == null) return null;
+    const i = rankIdx(g);
+    return (
+      BENCH.elimPts[i] * g.teamElim +
+      BENCH.elimPts[i] * 0.5 * g.teamDownCanEliminate +
+      BENCH.day1DownPts[i] * g.teamDownCanNotEliminate +
+      BENCH.breakPts * g.breakCount
+    );
+  }
   function explain(g) {
-    const rank = BENCH.rankPts[(g.gameRank || 8) - 1] ?? 0;
-    const combat = (g.kills || 0) * BENCH.perKill + (g.assists || 0) * BENCH.perAssist;
-    // 팀 전멸 수가 없는 옛 경기는 그 몫을 "기타"에 둔다
-    const elim = g.teamElim == null ? null : g.teamElim * BENCH.perElim;
-    // 로비 보정: 팀·로비 평균 RP를 아는 판만 (경기 상세에서 얻음). 모르면 "기타"에 둔다
-    const gap = g.teamAvgRp != null && g.lobbyAvgRp != null ? g.teamAvgRp - g.lobbyAvgRp : null,
-      lobby = lobbyAdjOf(gap);
+    const rank = BENCH.rankPts[rankIdx(g)];
+    const kill = killPtsOf(g);
     const inGame = g.rpGain ?? g.rpChange - (g.entryCost || 0);
     return {
       rank,
-      combat,
-      elim,
-      lobby,
-      other: inGame - rank - combat - (elim || 0) - (lobby || 0),
+      kill,
+      other: inGame - rank - (kill || 0),
       inGame,
       entry: g.entryCost || 0,
       total: g.rpChange
@@ -257,17 +264,20 @@ const Insight = (() => {
     const E = G.map(explain),
       tb = tierBench(tierName);
     const avg = k => mean(E.map(e => e[k]));
-    const known = E.filter(e => e.elim != null);
-    // 팀 전멸 수가 있는 판이 80% 미만이면 비교하지 않는다 (없는 판은 0이 아니라 모름)
-    const elim = known.length >= E.length * 0.8 ? mean(known.map(e => e.elim)) : null;
-    const knownLobby = E.filter(e => e.lobby != null);
-    const lobby = knownLobby.length >= E.length * 0.8 ? mean(knownLobby.map(e => e.lobby)) : null;
+    const known = E.filter(e => e.kill != null);
+    // 킬 점수 재료가 있는 판이 80% 미만이면 비교하지 않는다 (없는 판은 0이 아니라 모름)
+    const kill = known.length >= E.length * 0.8 ? mean(known.map(e => e.kill)) : null;
+    // 기타: 킬 점수를 보여 줄 때는 재료가 없는 판의 킬 점수를 아는 판 평균으로 채우고, 보여 주지 않을 때는 킬 점수를 모두 기타에 넣는다.
+    // 그래야 등수 점수 + 킬 점수 + 기타가 게임 안 RP 평균과 맞는다
+    const other = mean(E.map(e => e.inGame - e.rank - (kill == null ? 0 : (e.kill ?? kill))));
+    const rankAvg = mean(BENCH.rankPts);
     return {
-      mine: { rank: avg('rank'), combat: avg('combat'), elim, lobby, other: avg('other'), entry: avg('entry'), total: avg('total') },
+      mine: { rank: avg('rank'), kill, other, entry: avg('entry'), total: avg('total') },
       tier: {
-        rank: mean(BENCH.rankPts),
-        combat: tb.kills * BENCH.perKill + tb.assists * BENCH.perAssist,
-        elim: elim == null ? null : tb.elim * BENCH.perElim,
+        rank: rankAvg,
+        // 같은 티어 평균 킬 점수 = 등수별 평균 RP 변화의 평균 + 입장료 − 등수 점수 평균.
+        // 측정값에서 거꾸로 구한 것이라 기타(1등 +10 등, 낮은 RP의 배율)가 섞여 있다
+        kill: kill == null ? null : mean(tb.rankNet) + tb.entry - rankAvg,
         entry: -tb.entry
       }
     };
@@ -347,6 +357,8 @@ const Insight = (() => {
   };
   // 묶음 수십 개를 한꺼번에 비교하면 운으로 나빠 보이는 묶음이 섞인다(다중 비교).
   // 그래서 보여 주는 문턱은 t ≥ 1.5, '확실'은 비교한 묶음 수로 나눈 엄격한 문턱(본페로니, 전체 10%)을 넘을 때만 붙인다.
+  // 선수 220명 기록(2026-12)에서 앞 절반의 1순위 나쁜 묶음 35건은 앞 31.0 RP → 뒤 절반 −1.6 RP로 재현되지 않았고 '확실'은 0건이었다.
+  // 그래서 홈 '오늘의 한 줄'과 전략 '이번 주 과제'는 '확실'만 쓰고, "고치면 판당 +x" 같은 예측은 보여 주지 않는다.
   const SHOW_T = 1.5,
     FAMILY_ALPHA = 0.1;
   function diagnose(G, opts = {}) {
@@ -383,11 +395,11 @@ const Insight = (() => {
           games: G.filter(c.filter)
         });
       });
-    // 겹치는 묶음은 효과가 큰 쪽 하나만 (예: "하루 6판째 이후"와 "8판째 이후", "재키"와 "재키로 주택가 시작")
+    // '확실'이 먼저, 그다음 효과가 큰 순. 겹치는 묶음은 앞선 쪽 하나만 (예: "하루 6판째 이후"와 "8판째 이후", "재키"와 "재키로 주택가 시작")
     const pick = list => {
       const chosen = [];
       list
-        .sort((a, b) => b.impact - a.impact)
+        .sort((a, b) => b.sure - a.sure || b.impact - a.impact)
         .forEach(r => {
           const clash = chosen.some(
             c =>
@@ -460,7 +472,6 @@ const Insight = (() => {
     LEVELS,
     tierBench,
     tierCombat,
-    lobbyAdjOf,
     breakEvenRank,
     lobbyExpect,
     grade,

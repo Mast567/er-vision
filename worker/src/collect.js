@@ -85,6 +85,14 @@ async function fillDetails(ctx, rows, save) {
   }
 }
 
+// 팀·로비 평균 RP를 경기 전 RP로 재지 않은 줄(avgBasis가 'before'가 아님). 옛 기준은 경기 후 RP라 그 판의 결과가 섞여 있다
+const OLD_AVG = "COALESCE(json_extract(json, '$.avgBasis'), '') <> 'before'";
+// 옛 기준 평균을 비운다. 이미 빈 줄은 다시 쓰지 않는다
+const CLEAR_OLD_AVG =
+  "SET json = json_set(json, '$.teamAvgRp', NULL, '$.lobbyAvgRp', NULL) WHERE " +
+  OLD_AVG +
+  " AND (json_extract(json, '$.teamAvgRp') IS NOT NULL OR json_extract(json, '$.lobbyAvgRp') IS NOT NULL)";
+
 // 새 경기는 넣고, 이미 있는 경기는 목록에서 오는 칸만 새 모양으로 덮는다(상세에서 얻은 칸은 남는다).
 // json_patch는 객체 칸을 합쳐 버리므로, 통째로 바꿔야 하는 객체 칸은 먼저 지운다.
 const REPLACED_MAPS = "'$.killers', '$.victims'";
@@ -146,6 +154,12 @@ export async function ownerRefresh(ctx, u) {
       .bind(u.id)
       .first();
   const before = (await counts()).n;
+  // 다시 채우는 동안에는 옛 기준 팀·로비 평균을 먼저 비운다(끝날 때까지 옛 값이 화면에 남지 않게)
+  if (backfill)
+    await db
+      .prepare('UPDATE u_games ' + CLEAR_OLD_AVG + ' AND user_id = ?')
+      .bind(u.id)
+      .run();
   const saved = u.list_next || '';
   const start = backfill ? (saved.startsWith(BACKFILL) ? saved.slice(BACKFILL.length) : '') : saved;
   const r = await withUid(ctx, u.nickname, await ownerUid(ctx, u), saveUid, id =>
@@ -161,10 +175,13 @@ export async function ownerRefresh(ctx, u) {
   u.last_fetch_ms = Date.now();
   if (backfill && r.complete) {
     u.data_v = DATA_V;
-    // 상세에서 얻는 칸(10분 팀 킬 순위)이 없는 최근 랭크 40판은 상세를 다시 받는다 (습관·상황 피드백이 최근 30판을 본다)
+    // 상세에서 얻는 칸(10분 팀 킬 순위, 경기 전 RP로 잰 팀·로비 평균)이 없는 최근 랭크 40판은 상세를 다시 받는다
+    // (습관·상황 피드백이 최근 30판을 본다)
     await db
       .prepare(
-        "UPDATE u_games SET detail_done = 0 WHERE user_id = ? AND game_id IN (SELECT game_id FROM u_games WHERE user_id = ? AND mode = ? AND json_type(json, '$.lead10') IS NULL ORDER BY start_dtm DESC LIMIT 40)"
+        "UPDATE u_games SET detail_done = 0 WHERE user_id = ? AND game_id IN (SELECT game_id FROM u_games WHERE user_id = ? AND mode = ? AND (json_type(json, '$.lead10') IS NULL OR " +
+          OLD_AVG +
+          ') ORDER BY start_dtm DESC LIMIT 40)'
       )
       .bind(u.id, u.id, RANKED_MODE)
       .run();
@@ -287,12 +304,28 @@ async function stepJob(ctx, job) {
     );
     const pages = (job.pages || 0) + r.pages;
     const phase = r.complete || pages >= DEEP_MAX_PAGES ? 'detail' : 'list';
-    await db
-      .prepare(
-        "UPDATE jobs SET status = 'running', phase = ?, next_token = ?, pages = ?, total = (SELECT COUNT(*) FROM cache_games WHERE nickname = ?), updated_at = ? WHERE nickname = ?"
-      )
-      .bind(phase, r.complete ? '' : String(r.next ?? ''), pages, nick, Date.now(), nick)
-      .run();
+    const stmts = [];
+    if (phase === 'detail')
+      // 다시 모으는 닉네임: 목록을 다시 받아도 상세 완료 표시(detail_done)는 그대로라 여기서 따로 처리한다.
+      // 옛 기준 팀·로비 평균은 비우고, 최근 40판은 상세를 다시 받는다(정밀 분석은 랭크 판만 모은다). 처음 모으는 닉네임에는 바뀌는 줄이 없다
+      stmts.push(
+        db.prepare('UPDATE cache_games ' + CLEAR_OLD_AVG + ' AND nickname = ?').bind(nick),
+        db
+          .prepare(
+            'UPDATE cache_games SET detail_done = 0 WHERE nickname = ? AND game_id IN (SELECT game_id FROM cache_games WHERE nickname = ? AND detail_done = 1 AND ' +
+              OLD_AVG +
+              ' ORDER BY start_dtm DESC LIMIT 40)'
+          )
+          .bind(nick, nick)
+      );
+    stmts.push(
+      db
+        .prepare(
+          "UPDATE jobs SET status = 'running', phase = ?, next_token = ?, pages = ?, total = (SELECT COUNT(*) FROM cache_games WHERE nickname = ?), updated_at = ? WHERE nickname = ?"
+        )
+        .bind(phase, r.complete ? '' : String(r.next ?? ''), pages, nick, Date.now(), nick)
+    );
+    await db.batch(stmts);
     return;
   }
   await fillDetails(ctx, await pendingCache(ctx, nick), saveCacheDetail(ctx, nick));

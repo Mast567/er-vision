@@ -17,16 +17,23 @@ print('\n[티어별 표본 수 · 입장료(중앙값)]')
 for _, n in TIERS:
     L = by_t.get(n, [])
     if L: print(f'  {n}: {len(L)}줄 · 입장료 {med([-r["mmrLossEntryCost"] for r in L])}')
-print('\n[게임 안 획득 RP = 등수 점수 + 킬·어시·팀 전멸 점수 (최소제곱으로 나눔)]')
-import numpy as np
-X, y = [], []
-for r in rows:
-    X.append([1.0 if r['gameRank'] == k else 0.0 for k in range(1, 9)] + [r['playerKill'] or 0, r['playerAssistant'] or 0, r['teamElimination'] or 0])
-    y.append(r['mmrGainInGame'])
-coef, *_ = np.linalg.lstsq(np.array(X), np.array(y, dtype=float), rcond=None)
-resid = np.array(y) - np.array(X) @ coef
-print('  등수 점수(킬 0 기준):', {k: round(float(coef[k - 1]), 1) for k in range(1, 9)})
-print(f'  킬 1개 {coef[8]:.1f} · 어시 1개 {coef[9]:.1f} · 팀 전멸 1회 {coef[10]:.1f} · 설명 안 되는 차이(표준편차) {resid.std():.1f}')
+print('\n[게임 안 획득 RP = 등수 점수 + 킬 점수(제거·빈사·브레이크) + 기타 — js/insight.js BENCH와 같은 공식]')
+# 킬 점수 = 제거 단가 × 제거(teamElimination) + 제거 단가 × 0.5 × 제거 가능 빈사(teamDownCanEliminate)
+#         + 1일차 빈사 단가 × 제거 불가 빈사(teamDownCanNotEliminate) + 3 × 브레이크(breakCount). 표는 1~8등 순서
+RANK_PTS = [40, 25, 20, 10, 5, 5, 0, 0]; ELIM_PTS = [10, 9, 8, 7, 6, 6, 4, 4]; DAY1_PTS = [3, 3, 3, 3, 2, 2, 2, 2]; BREAK_PTS = 3
+KILL_COLS = ['teamElimination', 'teamDownCanEliminate', 'teamDownCanNotEliminate', 'breakCount']
+idx = lambda r: min(max(r['gameRank'], 1), 8) - 1
+def kill_pts(r):
+    if any(r.get(c) is None for c in KILL_COLS): return None
+    i = idx(r)
+    return ELIM_PTS[i] * r['teamElimination'] + ELIM_PTS[i] * 0.5 * r['teamDownCanEliminate'] + DAY1_PTS[i] * r['teamDownCanNotEliminate'] + BREAK_PTS * r['breakCount']
+known = [r for r in rows if kill_pts(r) is not None]
+print(f'  킬 점수 재료가 있는 줄 {len(known)}/{len(rows)} (없는 표본은 공식을 확인하지 않는다)')
+other = lambda r: r['mmrGainInGame'] - RANK_PTS[idx(r)] - kill_pts(r)
+for lo, hi, name in [(0, 4650, '4,650 미만'), (4650, 7000, '4,650~7,000'), (7000, 10 ** 6, '7,000 이상')]:
+    E = [other(r) for r in known if lo <= r['mmrBefore'] < hi]
+    if E: print(f'  경기 전 RP {name}: {len(E)}줄 · 기타 평균 {mean(E)} · |기타| 평균 {mean([abs(x) for x in E])} · 3점 이내 {sum(abs(x) <= 3 for x in E) / len(E):.1%}')
+if known: print('  등수별 기타 평균:', {k: mean([other(r) for r in known if r['gameRank'] == k]) for k in range(1, 9)})
 for k in range(1, 9):
     print(f'  {k}등: 게임 안 획득 중앙값 {med([r["mmrGainInGame"] for r in rows if r["gameRank"] == k])} · 순변동 평균 {mean([r["mmrGain"] for r in rows if r["gameRank"] == k])} · 평균 킬 {mean([r["playerKill"] or 0 for r in rows if r["gameRank"] == k])}')
 print('\n[티어별 손익분기: 평균 순변동(mmrGain)이 0 이상인 가장 낮은 등수]')

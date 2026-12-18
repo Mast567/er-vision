@@ -17,6 +17,9 @@ const fail = (what, input, extra) => {
 };
 
 const weird = () => pick([undefined, null, 0, -1, 1.5, '', '12', 'abc', NaN, [], {}, true, false, '9'.repeat(20)]);
+// 서버 toNum과 같은 규칙 (숫자 또는 숫자 모양 문자열만)
+const toNumT = v =>
+  typeof v === 'number' ? (Number.isFinite(v) ? v : null) : typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v.trim()) ? Number(v) : null;
 const maybe = v => (rnd() < 0.15 ? weird() : rnd() < 0.1 ? undefined : v);
 const killMap = () => {
   const o = {};
@@ -70,7 +73,10 @@ function randRow() {
     viewContribution: maybe(int(0, 90)),
     totalGainVFCredit: maybe(int(0, 3000)),
     crGetAnimal: maybe(int(0, 500)),
-    teamElimination: maybe(int(0, 5)),
+    teamElimination: maybe(int(0, 20)),
+    teamDownCanEliminate: maybe(int(0, 12)),
+    teamDownCanNotEliminate: maybe(int(0, 12)),
+    breakCount: maybe(int(0, 3)),
     clutchCount: maybe(int(0, 2)),
     terminateCount: maybe(int(0, 2)),
     teamNumber: maybe(int(1, 8)),
@@ -99,13 +105,33 @@ for (let i = 0; i < N; i++) {
   if (f.killers !== null && !isObj(f.killers)) fail('killers 형식', g, f.killers);
   if (!Array.isArray(f.subs)) fail('subs 배열 아님', g);
   if (typeof f.surviveMin !== 'number' || Number.isNaN(f.surviveMin)) fail('surviveMin NaN', g, f.surviveMin);
-  if (n.mate1 !== '' || n.teamAvgRp !== null) fail('normGame 상세 기본값', g);
-  if (p.killerChar !== null || p.deathArea !== null || 'mate1' in p) fail('listPatch 내용', g, p);
+  if (n.mate1 !== '' || n.teamAvgRp !== null || n.lobbyAvgRp !== null || n.avgBasis !== null) fail('normGame 상세 기본값', g);
+  // 목록 패치는 상세에서 얻은 칸(팀·로비 평균과 그 기준)을 건드리지 않는다
+  if (p.killerChar !== null || p.deathArea !== null || 'mate1' in p || 'teamAvgRp' in p || 'avgBasis' in p) fail('listPatch 내용', g, p);
+  ['teamElimination:teamElim', 'teamDownCanEliminate', 'teamDownCanNotEliminate', 'breakCount'].forEach(s => {
+    const [src, dst = src] = s.split(':');
+    if (f[dst] !== toNumT(g[src])) fail('킬 점수 재료 칸 ' + dst, g, f[dst]);
+  });
   const s = JSON.stringify(n);
   if (JSON.parse(s).v !== DATA_V) fail('직렬화', g);
   if (f.gearAvg !== null && !(typeof f.gearAvg === 'number' && Number.isFinite(f.gearAvg))) fail('gearAvg 형식', g, f.gearAvg);
-  if (Number.isFinite(g.mmrAfter) && Number.isFinite(g.mmrBefore) && f.rpChange !== g.mmrAfter - g.mmrBefore)
-    fail('RP 변화 = 전후 차이', g, f.rpChange);
+  if (Number.isFinite(g.mmrAfter) && Number.isFinite(g.mmrBefore)) {
+    // 경기 후 RP가 0으로 빈 판(경기 전 + 획득 + 입장료 > 0)은 게임 안 획득 + 입장료
+    const gain = toNumT(g.mmrGainInGame) ?? 0,
+      cost = toNumT(g.mmrLossEntryCost) ?? 0;
+    const blank = g.mmrAfter === 0 && g.mmrBefore + gain + cost > 0;
+    if (f.rpChange !== (blank ? gain + cost : g.mmrAfter - g.mmrBefore)) fail('RP 변화 = 전후 차이 (빈 0은 획득 + 입장료)', g, f.rpChange);
+    if (blank && f.rp !== g.mmrBefore + gain + cost) fail('빈 경기 후 RP = 경기 전 + 획득 + 입장료', g, f.rp);
+  }
+}
+// 경기 후 RP가 0으로 빈 판: 실제 기록 모양(획득 0, 입장료만 빠짐)과 진짜로 0까지 떨어진 판
+{
+  const blank = listFields({ matchingMode: 3, mmrBefore: 6033, mmrAfter: 0, mmrGain: 0, mmrGainInGame: 0, mmrLossEntryCost: -54 });
+  if (blank.rpChange !== -54 || blank.rp !== 5979) fail('빈 경기 후 RP 보정', null, { rpChange: blank.rpChange, rp: blank.rp });
+  const floor = listFields({ matchingMode: 3, mmrBefore: 5, mmrAfter: 0, mmrGainInGame: 0, mmrLossEntryCost: -12 });
+  if (floor.rpChange !== -5 || floor.rp !== 0) fail('0까지 떨어진 판은 그대로', null, { rpChange: floor.rpChange, rp: floor.rp });
+  const normal = listFields({ matchingMode: 2, mmrBefore: 0, mmrAfter: 0 });
+  if (normal.rpChange !== 0 || normal.rp !== 0) fail('RP 없는 모드는 그대로', null, normal);
 }
 
 // 2) 상세 정규식 추출 = 실제 JSON 해석과 같아야 한다
@@ -117,6 +143,8 @@ for (let i = 0; i < N / 3; i++) {
       teamNumber: int(1, 8),
       characterNum: int(1, 92)
     };
+    // 실제 응답처럼 경기 전 RP(mmrBefore)가 rankPoint(경기 후 RP)보다 앞에 온다
+    if (rnd() < 0.8) o.mmrBefore = int(0, 9000);
     if (rnd() < 0.8) o.rankPoint = int(0, 9000);
     if (rnd() < 0.5) o.equipment = { 0: int(1, 9e5) }; // 중첩 객체
     if (rnd() < 0.5) o.creditSource = { KillChicken: rnd() * 30 };
@@ -143,7 +171,8 @@ for (let i = 0; i < N / 3; i++) {
       q.nickname !== pl.nickname ||
       q.teamNumber !== pl.teamNumber ||
       q.characterNum !== pl.characterNum ||
-      (q.rankPoint ?? null) !== (pl.rankPoint ?? null)
+      (q.rankPoint ?? null) !== (pl.rankPoint ?? null) ||
+      (q.mmrBefore ?? null) !== (pl.mmrBefore ?? null)
     )
       fail('추출 값 불일치', pl, q);
   });
@@ -151,6 +180,33 @@ for (let i = 0; i < N / 3; i++) {
   const n = attachDetail(Object.assign({}, me), got, c => 'C' + c);
   const mates = got.filter(p => p.teamNumber === me.teamNumber && p.nickname !== me.nickname).length;
   if ([n.mate1, n.mate2, n.mate3].filter(Boolean).length !== Math.min(mates, 3)) fail('팀원 수', players, n);
+  // 팀·로비 평균 = 경기 전 RP 평균(반올림). 경기 전 RP가 없으면 null (rankPoint로 대신하지 않는다)
+  const avgT = a => {
+    const v = a.filter(x => typeof x === 'number');
+    return v.length ? Math.round(v.reduce((s, x) => s + x, 0) / v.length) : null;
+  };
+  const wantTeam = avgT(players.filter(p => p.teamNumber === me.teamNumber).map(p => p.mmrBefore)),
+    wantLobby = avgT(players.map(p => p.mmrBefore));
+  if (n.teamAvgRp !== wantTeam || n.lobbyAvgRp !== wantLobby || n.avgBasis !== 'before')
+    fail('팀·로비 평균 = 경기 전 RP', players, { team: n.teamAvgRp, lobby: n.lobbyAvgRp, basis: n.avgBasis });
+  // rankPoint(경기 후 RP)만 바꿔도 평균은 그대로여야 한다
+  const shifted = got.map(p => Object.assign({}, p, { rankPoint: (p.rankPoint ?? 0) + int(-300, 300) }));
+  const n2 = attachDetail(Object.assign({}, me), shifted, c => 'C' + c);
+  if (n2.teamAvgRp !== n.teamAvgRp || n2.lobbyAvgRp !== n.lobbyAvgRp) fail('rankPoint만 바꿨는데 평균이 바뀜', players, [n, n2]);
+}
+// 경기 전 RP가 하나도 없으면 평균은 비운다. 상세를 못 받았으면(빈 목록) 전에 채운 값을 그대로 둔다
+{
+  const only = [
+    { nickname: 'a', teamNumber: 1, characterNum: 1, rankPoint: 7000 },
+    { nickname: 'b', teamNumber: 1, characterNum: 2, rankPoint: 7100 }
+  ];
+  const n = attachDetail({ nickname: 'a', teamNumber: 1 }, only, c => 'C' + c);
+  if (n.teamAvgRp !== null || n.lobbyAvgRp !== null || n.avgBasis !== 'before') fail('경기 전 RP가 없으면 평균 null', only, n);
+  const keep = attachDetail({ teamAvgRp: 7000, lobbyAvgRp: 6900, avgBasis: 'before' }, [], c => c);
+  if (keep.teamAvgRp !== 7000 || keep.lobbyAvgRp !== 6900) fail('상세 없음: 전 값 유지', null, keep);
+  const text = '{"code": 200, "userGames": [{"nickname": "a", "mmrBefore": 6100, "teamNumber": 1, "characterNum": 1, "rankPoint": 6150}]}';
+  const [p] = extractPlayers(text);
+  if (!p || p.mmrBefore !== 6100 || p.rankPoint !== 6150) fail('mmrBefore 추출', text, p);
 }
 
 // 3) 분석 함수 (브라우저 전역을 흉내 내서 불러온다)
@@ -164,6 +220,20 @@ vm.runInContext(fs.readFileSync(new URL('../js/analysis.js', import.meta.url), '
 const A = ctx.Analysis;
 A.setNames(ctx.window.ERV_NAMES);
 const meta = { characters: { 22: { name: 'Luke', ko: '', range: '근접' } }, areas: {} };
+// 서버가 고치기 전에 저장된 빈 경기 후 RP 판은 화면에서 바로잡는다 (RP 변화 −경기 전 RP → 게임 안 획득 + 입장료)
+{
+  const seasons = [{ id: 41, start: '2026-10-01 00:00:00', end: '2026-12-31 00:00:00' }];
+  const old = { mode: 3, startDtm: '2026-11-12 19:00:00', gameRank: 4, rp: 0, rpBefore: 6033, rpChange: -6033, rpGain: 0, entryCost: -54 };
+  const [a] = A.enrich([old], meta, seasons);
+  if (a.rpChange !== -54 || a.rp !== 5979 || a.rpPure !== 0)
+    fail('화면: 빈 경기 후 RP 보정', old, { rpChange: a.rpChange, rp: a.rp, rpPure: a.rpPure });
+  const floor = Object.assign({}, old, { rpBefore: 5, rpChange: -5, entryCost: -12 });
+  const [b] = A.enrich([floor], meta, seasons);
+  if (b.rpChange !== -5 || b.rp !== 0) fail('화면: 0까지 떨어진 판은 그대로', floor, { rpChange: b.rpChange, rp: b.rp });
+  const fine = Object.assign({}, old, { rp: 6100, rpChange: 67, rpGain: 121 });
+  const [c] = A.enrich([fine], meta, seasons);
+  if (c.rpChange !== 67 || c.rp !== 6100) fail('화면: 정상 판은 그대로', fine, { rpChange: c.rpChange, rp: c.rp });
+}
 const checkSummary = (s, where) => {
   if (!s.n) return;
   for (const k of ['winRate', 'top3Rate', 'earlyRate', 'lateReach'])
@@ -325,14 +395,13 @@ for (let rep = 0; rep < 20; rep++) {
     d.losses.concat(d.strengths).forEach(r => {
       if (!(r.impact >= 0) || r.n < 10) fail('진단 값 범위', { key: r.key, impact: r.impact, n: r.n });
     });
+    // 판 해설 합계: 등수 점수 + 킬 점수 + 기타 = 게임 안 RP (킬 점수 재료가 없으면 그 몫이 기타에 들어간다)
     const e = I.explain(G[0]);
-    if (Math.abs(e.rank + e.combat + (e.elim || 0) + (e.lobby || 0) + e.other - e.inGame) > 1e-9) fail('판 해설 합계', e);
-    // 로비 보정: 팀·로비 평균을 알면 나눠서 보이고, 합계는 그대로. 강한 팀일수록 깎인다
-    const eL = I.explain(Object.assign({}, G[0], { teamAvgRp: 7600, lobbyAvgRp: 7200 })),
-      eW = I.explain(Object.assign({}, G[0], { teamAvgRp: 6800, lobbyAvgRp: 7200 }));
-    if (eL.lobby == null || Math.abs(eL.rank + eL.combat + (eL.elim || 0) + eL.lobby + eL.other - eL.inGame) > 1e-9)
-      fail('판 해설 합계(로비 보정)', eL);
-    if (!(eL.lobby < 0 && eW.lobby > 0)) fail('로비 보정 방향', [eL.lobby, eW.lobby]);
+    if (e.kill !== null || Math.abs(e.rank + (e.kill || 0) + e.other - e.inGame) > 1e-9) fail('판 해설 합계(재료 없음)', e);
+    const eK = I.explain(
+      Object.assign({}, G[0], { teamDownCanEliminate: int(0, 9), teamDownCanNotEliminate: int(0, 9), breakCount: int(0, 2) })
+    );
+    if (eK.kill == null || Math.abs(eK.rank + eK.kill + eK.other - eK.inGame) > 1e-9) fail('판 해설 합계', eK);
     const p = I.reshape(I.rankDist(G), 0.2, 0.25, 0.2);
     if (Math.abs(p.reduce((a, b) => a + b, 0) - 1) > 1e-9) fail('계산기 비율 합 1 아님', p);
     const gr = I.grade('avgRank', 3.5, 200);
@@ -355,6 +424,53 @@ for (let rep = 0; rep < 20; rep++) {
   }
 }
 if (diagNotFirst > diagRuns * 0.2) fail('진단: 심은 약점이 1순위가 아닌 경우가 너무 많음', { diagRuns, diagNotFirst });
+
+// ---- 게임 안 RP 공식: 실제 경기 5판에서 등수 점수 + 킬 점수 = 게임 안 RP (기타 0)
+// 열: 등수, 제거(teamElimination), 제거 가능 빈사(teamDownCanEliminate), 제거 불가 빈사(teamDownCanNotEliminate), 브레이크, 게임 안 RP
+{
+  [
+    [1, 17, 5, 3, 0, 244],
+    [3, 2, 3, 4, 0, 60],
+    [4, 7, 2, 1, 0, 69],
+    [6, 1, 4, 2, 0, 27],
+    [8, 0, 0, 5, 0, 10]
+  ].forEach(([gameRank, teamElim, teamDownCanEliminate, teamDownCanNotEliminate, breakCount, rpGain]) => {
+    const g = {
+      mode: 3,
+      gameRank,
+      teamElim,
+      teamDownCanEliminate,
+      teamDownCanNotEliminate,
+      breakCount,
+      rpGain,
+      entryCost: -49,
+      rpChange: rpGain - 49
+    };
+    const e = I.explain(g);
+    if (e.rank + e.kill !== rpGain || e.other !== 0 || e.inGame !== rpGain) fail('RP 공식: 실제 경기', g, e);
+  });
+  // 브레이크 1회 = 3점, 등수마다 단가가 다르다
+  const base = { mode: 3, teamElim: 0, teamDownCanEliminate: 0, teamDownCanNotEliminate: 0, breakCount: 0, rpGain: 0 };
+  if (I.explain(Object.assign({}, base, { gameRank: 2, breakCount: 2 })).kill !== 6) fail('RP 공식: 브레이크');
+  if (I.explain(Object.assign({}, base, { gameRank: 7, teamElim: 3 })).kill !== 12) fail('RP 공식: 7등 제거 단가');
+  // 재료 칸이 하나라도 없는 옛 경기: 킬 점수는 0이 아니라 null, 그 몫은 기타
+  const old = { mode: 3, gameRank: 2, teamElim: 5, rpGain: 80, entryCost: -49, rpChange: 31 };
+  const eo = I.explain(old);
+  if (eo.kill !== null || eo.rank !== 25 || eo.other !== 55) fail('RP 공식: 옛 경기', old, eo);
+  // 여러 판 분해: 재료가 있는 판이 80% 미만이면 킬 점수 비교를 하지 않는다. 티어 평균 킬 점수 = rankNet 평균 + 입장료 − 등수 점수 평균
+  const withK = Object.assign({}, base, { gameRank: 3, teamElim: 4, rpGain: 52, entryCost: -49, rpChange: 3 });
+  const tb = I.tierBench('다이아몬드'),
+    tierKill = tb.rankNet.reduce((s, x) => s + x, 0) / 8 + tb.entry - 105 / 8;
+  const d1 = I.decompose([withK, withK, withK, withK, old], '다이아몬드');
+  if (d1.mine.kill !== 32 || Math.abs(d1.tier.kill - tierKill) > 1e-9 || d1.tier.rank !== 105 / 8) fail('분해: 킬 점수', d1);
+  const d2 = I.decompose([withK, withK, withK, old, old], '다이아몬드');
+  if (d2.mine.kill !== null || d2.tier.kill !== null) fail('분해: 재료가 적으면 비교 안 함', d2);
+  // 막대 합계(등수 점수 + 킬 점수 + 기타)는 재료가 없는 판이 섞여도 게임 안 RP 평균과 같아야 한다
+  const barSum = d => d.mine.rank + (d.mine.kill || 0) + d.mine.other;
+  const inGameAvg = G => G.reduce((s, g) => s + g.rpGain, 0) / G.length;
+  if (Math.abs(barSum(d1) - inGameAvg([withK, withK, withK, withK, old])) > 1e-9) fail('분해: 합계(킬 점수 보임)', d1);
+  if (Math.abs(barSum(d2) - inGameAvg([withK, withK, withK, old, old])) > 1e-9) fail('분해: 합계(킬 점수 숨김)', d2);
+}
 
 // ---- 실험체 가이드 맞춤 지침(charguide.js): 일부러 만든 상황에서 맞는 지침이 나오는지
 vm.runInContext(fs.readFileSync(new URL('../js/charguide.js', import.meta.url), 'utf8') + ';this.CharGuide = CharGuide;', ctx);
@@ -573,13 +689,15 @@ const CG = ctx.CharGuide;
     );
   if (cbRun(1)) fail('역전: 역전당한 판이 1판이면 짚지 않음');
   if (cbRun(2)) fail('역전: 같은 구간 보통 비율(35%) 이하면 짚지 않음');
+  // 8판 중 5판(62%)은 보통 35%로도 10.6% 확률로 나온다 → 운과 구분되지 않아 짚지 않는다. 6판(2.5%)부터 짚는다
+  if (cbRun(5)) fail('역전: 운으로도 흔한 정도(한쪽 10% 넘음)면 짚지 않음');
   if (cbRun(6, {}, { surviveMin: 8 })) fail('역전: 10분 전에 끝난 판은 앞선 판으로 세지 않음');
   const plantCb = { gear: { gear: -0.6 }, kpm: { kpm: 0.5 }, mpm: { mpm: 0.5 } };
   Object.entries(plantCb).forEach(([key, o]) => {
     let hit = 0;
     for (let rep = 0; rep < 30; rep++) {
-      const r = cbRun(5, o);
-      if (!r || r.leads !== 8 || r.lost !== 5) fail('역전: 앞선 판·역전 판 수', r && { leads: r.leads, lost: r.lost });
+      const r = cbRun(6, o);
+      if (!r || r.leads !== 8 || r.lost !== 6) fail('역전: 앞선 판·역전 판 수', r && { leads: r.leads, lost: r.lost });
       if (r && r.cause && r.cause.key === key) hit++;
       if (r && r.kept !== r.recent.filter(x => x.ok).length) fail('역전: 최근 점 수');
     }
@@ -587,8 +705,23 @@ const CG = ctx.CharGuide;
   });
   // 원인을 심지 않으면 일반 처방 (설계상 잘못 짚을 확률 5% 안팎)
   let cbNoise = 0;
-  for (let rep = 0; rep < 100; rep++) if (cbRun(5).cause) cbNoise++;
+  for (let rep = 0; rep < 100; rep++) {
+    const r = cbRun(6);
+    if (!r) fail('역전: 8판 중 6판 역전은 짚어야 함');
+    else if (r.cause) cbNoise++;
+  }
   if (cbNoise > 12) fail('역전: 원인 없는 기록에서 원인을 너무 자주 짚음', { cbNoise });
+  // 평균대로(앞선 판의 35%가 역전) 한 기록에서는 거의 짚지 않아야 한다. 한쪽 10% 문턱이라 400번 중 10%(40번) 안팎 이하
+  let cbFalse = 0;
+  for (let rep = 0; rep < 400; rep++) {
+    const G = Array.from({ length: 30 }, (_, i) => {
+      const lead = rnd() < 0.35 ? int(1, 2) : int(3, 8);
+      const lostGame = lead <= 2 && rnd() < 0.35;
+      return Object.assign(game(i), { lead10: lead, gameRank: lostGame ? int(5, 8) : lead <= 2 ? int(1, 4) : int(1, 8) });
+    });
+    if (CG.comeback(G, 7000, D)) cbFalse++;
+  }
+  if (cbFalse > 48) fail('역전: 평균대로 한 기록에서 너무 자주 짚음', { cbFalse });
 }
 
 console.log(fails.length ? `실패 ${fails.length}건` : `통과: 변환 ${N}회, 추출 ${Math.floor(N / 3)}회, 분석 ${Math.max(30, N / 50)}회`);

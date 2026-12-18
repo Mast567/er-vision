@@ -28,7 +28,8 @@ def new_game(nick, when):
         # when = 2026-10-01 0시부터 몇 시간째 (큰 값이어도 실제 날짜가 되게)
         'startDtm': (datetime.datetime(2026, 10, 1) + datetime.timedelta(hours=when, minutes=R.randint(0, 59))).strftime('%Y-%m-%dT%H:%M:00.000+0900'),
         'characterNum': R.randint(1, 30), 'gameRank': R.randint(1, 8), 'playerKill': R.randint(0, 10), 'playerAssistant': R.randint(0, 10),
-        'playerDeaths': R.randint(0, 6), 'teamKill': R.randint(0, 20), 'teamElimination': R.randint(0, 5), 'damageToPlayer': R.randint(0, 50000), 'damageFromPlayer': R.randint(0, 50000),
+        'playerDeaths': R.randint(0, 6), 'teamKill': R.randint(0, 20), 'teamElimination': R.randint(0, 12), 'damageToPlayer': R.randint(0, 50000), 'damageFromPlayer': R.randint(0, 50000),
+        'teamDownCanEliminate': R.randint(0, 8), 'teamDownCanNotEliminate': R.randint(0, 8), 'breakCount': R.randint(0, 2),
         'playTime': R.randint(60, 1500), 'duration': 1500, 'placeOfStart': str(R.randint(1, 20)), 'placeOfDeath': str(R.randint(1, 20)),
         'killerCharacter': 'Legacy', 'deathDetails': json.dumps({str(R.randint(1, 30)): R.randint(1, 2)}), 'killDetails': json.dumps({}),
         'mmrBefore': before, 'mmrAfter': before + gain + cost, 'rankPoint': before + gain + cost, 'mmrGainInGame': gain, 'mmrLossEntryCost': cost,
@@ -37,9 +38,17 @@ def new_game(nick, when):
         'deathsPhaseOne': R.randint(0, 2), 'deathsPhaseTwo': 0, 'deathsPhaseThree': 0, 'viewContribution': R.randint(0, 60), 'totalGainVFCredit': R.randint(0, 2000),
         'equipmentGrade': R.choice([{str(k): R.randint(3, 6) for k in range(5)}, {}, None, {'0': 'x', '1': 5}])
     }
-    mates = [{'nickname': f'mate{R.randint(1, 9)}', 'teamNumber': g['teamNumber'], 'characterNum': R.randint(1, 30), 'rankPoint': R.randint(1000, 8000)} for _ in range(2)]
-    others = [{'nickname': f'x{i}', 'teamNumber': (g['teamNumber'] % 8) + 1, 'characterNum': R.randint(1, 30), 'rankPoint': R.randint(1000, 8000)} for i in range(6)]
-    g['_players'] = [{'nickname': nick, 'teamNumber': g['teamNumber'], 'characterNum': g['characterNum'], 'rankPoint': g['rankPoint']}] + mates + others
+    # 참가자마다 경기 전 RP(mmrBefore)가 rankPoint(경기 후 RP)보다 앞에 온다(실제 응답 순서). 둘은 다른 값이다
+    def player(name, team):
+        b = R.randint(1000, 8000)
+        return {'nickname': name, 'teamNumber': team, 'characterNum': R.randint(1, 30), 'mmrBefore': b, 'rankPoint': b + R.randint(-80, 200)}
+    mates = [player(f'mate{R.randint(1, 9)}', g['teamNumber']) for _ in range(2)]
+    others = [player(f'x{i}', (g['teamNumber'] % 8) + 1) for i in range(6)]
+    g['_players'] = [{'nickname': nick, 'teamNumber': g['teamNumber'], 'characterNum': g['characterNum'], 'mmrBefore': g['mmrBefore'], 'rankPoint': g['rankPoint']}] + mates + others
+    # 팀·로비 평균 정답: 경기 전 RP 평균을 JS Math.round처럼 반올림
+    rnd_js = lambda x: int(x + 0.5) if x >= 0 else -int(-x + 0.5)
+    team = [p['mmrBefore'] for p in g['_players'] if p['teamNumber'] == g['teamNumber']]
+    g['_avg'] = [rnd_js(sum(team) / len(team)), rnd_js(sum(p['mmrBefore'] for p in g['_players']) / len(g['_players']))]
     # 10분 팀 킬 순위 재료: 생존 시간과 분마다 쌓인 팀 킬(짧은 목록·빈 칸도 섞는다)
     for p in g['_players']:
         p['playTime'] = R.choice([R.randint(60, 599), R.randint(600, 1500)])
@@ -92,7 +101,8 @@ class H(http.server.BaseHTTPRequestHandler):
                 STATE['calls'] += 1
             if p == '/__truth':
                 lead = {str(g['gameId']): g['_lead10'] for L in USERS.values() for g in L}
-                return self.send({n: [public(g) for g in L] for n, L in USERS.items()} | {'_detailOk': sorted(STATE['detail_ok']), '_detail404': sorted(STATE['detail_404']), '_lead10': lead})
+                avg = {str(g['gameId']): g['_avg'] for L in USERS.values() for g in L}
+                return self.send({n: [public(g) for g in L] for n, L in USERS.items()} | {'_detailOk': sorted(STATE['detail_ok']), '_detail404': sorted(STATE['detail_404']), '_lead10': lead, '_avg': avg})
             if p == '/__calls':
                 return self.send({'calls': STATE['calls']})
             if p == '/__rotate':

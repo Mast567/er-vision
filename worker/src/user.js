@@ -57,6 +57,8 @@ export async function importData(ctx, u, kind, items, opts = {}) {
       .filter(g => g && typeof g === 'object' && Number.isSafeInteger(Number(g.gameId)) && Number(g.gameId) > 0)
       .map(g => {
         const n = Object.assign({}, g, { gameId: Number(g.gameId), mode: g.mode == null ? RANKED_MODE : Number(g.mode) });
+        // 팀·로비 평균 RP는 경기 전 RP로 잰 값(avgBasis 'before')만 받는다. 옛 기준(경기 후 RP) 값은 비운다
+        if (n.avgBasis !== 'before') Object.assign(n, { teamAvgRp: null, lobbyAvgRp: null, avgBasis: null });
         return db
           .prepare(
             'INSERT OR REPLACE INTO u_games (user_id, game_id, start_dtm, season_id, mode, json, detail_done) VALUES (?, ?, ?, ?, ?, ?, ?)'

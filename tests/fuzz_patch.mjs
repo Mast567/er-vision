@@ -24,7 +24,11 @@ const row = id => ({
   deathsPhaseOne: int(0, 3),
   traitFirstSub: [int(1, 9)],
   mmrGainInGame: int(0, 99),
-  mmrLossEntryCost: -int(0, 80)
+  mmrLossEntryCost: -int(0, 80),
+  teamElimination: int(0, 12),
+  teamDownCanEliminate: rnd() < 0.8 ? int(0, 8) : undefined,
+  teamDownCanNotEliminate: rnd() < 0.8 ? int(0, 8) : undefined,
+  breakCount: rnd() < 0.8 ? int(0, 2) : undefined
 });
 const cases = [];
 for (let i = 0; i < N; i++) {
@@ -35,6 +39,7 @@ for (let i = 0; i < N; i++) {
     mate3: 'Z',
     teamAvgRp: int(0, 9000),
     lobbyAvgRp: int(0, 9000),
+    avgBasis: rnd() < 0.5 ? 'before' : null,
     lead10: rnd() < 0.2 ? null : int(1, 8),
     killerChar: 'Blair',
     deathArea: 5,
@@ -54,12 +59,12 @@ bad = []
 for i, c in enumerate(cases):
     got = json.loads(db.execute("SELECT json_patch(json_remove(?, '$.killers', '$.victims'), ?)", (c['old'], c['patch'])).fetchone()[0])
     old, exp = json.loads(c['old']), c['expect']
-    for k in ['mate1', 'mate2', 'mate3', 'teamAvgRp', 'lobbyAvgRp', 'lead10']:
+    for k in ['mate1', 'mate2', 'mate3', 'teamAvgRp', 'lobbyAvgRp', 'avgBasis', 'lead10']:
         if got.get(k) != old.get(k): bad.append((i, '상세 칸 사라짐/바뀜', k))
     for k in ['killerChar', 'deathArea', 'causeOfDeath', 'gambitRp']:
         if k in got: bad.append((i, '옛 칸 남음', k))
     for k, v in exp.items():
-        if k in ['mate1', 'mate2', 'mate3', 'teamAvgRp', 'lobbyAvgRp', 'lead10']: continue
+        if k in ['mate1', 'mate2', 'mate3', 'teamAvgRp', 'lobbyAvgRp', 'avgBasis', 'lead10']: continue
         if v is None:
             if k in got: bad.append((i, 'null이어야 할 칸이 남음', k, got[k]))
         elif got.get(k) != v: bad.append((i, '목록 칸 값 다름', k, v, got.get(k)))

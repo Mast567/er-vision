@@ -56,26 +56,10 @@
           el('div', { class: 'rp-big num' }, (plus ? '+' : '−') + Math.abs(v.net).toFixed(1)),
           el('div', {}, [
             el('b', {}, `${Insight.josa(name, '으로로')} 최근 ${r.me.n}판, 판당 ${plus ? '양전' : '음전'}입니다.`),
-            el(
-              'p',
-              {},
-              `같은 구간(${bandName}) ${name} 평균은 판당 ${v.avgNet >= 0 ? '+' : '−'}${Math.abs(v.avgNet).toFixed(1)}입니다. 플레이로 바꿀 수 있는 부분 중 가장 크게 차이 나는 곳은 ${v.main.name}(${v.main.diff >= 0 ? '+' : '−'}${Math.abs(v.main.diff).toFixed(1)})입니다.${v.why ? ' ' + v.why : ''}`
-            )
+            // 점수 구성(등수·킬·어시·팀 전멸) 비교는 숨긴다. 가이드 자료(data/charguide.json)가 옛 공식으로 만들어졌다
+            el('p', {}, `같은 구간(${bandName}) ${name} 평균은 판당 ${v.avgNet >= 0 ? '+' : '−'}${Math.abs(v.avgNet).toFixed(1)}입니다.`)
           ])
         ])
-      );
-      body.push(
-        el(
-          'div',
-          { class: 'rp-parts' },
-          v.parts.map(p =>
-            el('div', { class: 'rp-part' }, [
-              el('span', { class: 'mu small' }, p.name),
-              el('b', { class: 'num ' + (p.diff >= 0 ? 'pos' : 'neg') }, (p.diff >= 0 ? '+' : '−') + Math.abs(p.diff).toFixed(1)),
-              el('span', { class: 'mu small num' }, `나 ${p.mine.toFixed(1)} · 평균 ${p.avg.toFixed(1)}`)
-            ])
-          )
-        )
       );
     } else
       body.push(
@@ -349,40 +333,6 @@
     ]);
   }
 
-  function sourceCard(c) {
-    const o = CharGuide.data.overall.source,
-      m = c.source;
-    const parts = [
-      ['등수 점수', 'rankPts'],
-      ['킬', 'killPts'],
-      ['어시', 'astPts'],
-      ['팀 전멸', 'elimPts']
-    ];
-    const max = Math.max(...parts.map(([, k]) => Math.max(m[k], o[k])), 1);
-    return H.card('RP는 어디서 나오나', [
-      el(
-        'div',
-        { class: 'cmp-list' },
-        parts.map(([label, k]) =>
-          el('div', { class: 'cmp-row' }, [
-            el('span', {}, label),
-            el('span', { class: 'cmp-track' }, [
-              el('span', { class: 'cmp-bar pos', style: { width: Math.round((Math.max(0, m[k]) / max) * 100) + '%' } }),
-              el('span', {
-                class: 'cmp-ref',
-                style: { left: Math.round((Math.max(0, o[k]) / max) * 100) + '%' },
-                title: `전체 평균 ${o[k]}`
-              })
-            ]),
-            el('b', { class: 'num' }, sgn(m[k], 1)),
-            el('span', { class: 'mu small' }, '전체 ' + sgn(o[k], 1))
-          ])
-        )
-      ),
-      el('p', { class: 'mu small' }, '판당 평균 점수(게임 안 RP, 입장료 빼기 전). 흰 눈금은 전체 캐릭터 평균.')
-    ]);
-  }
-
   function driverCard(c) {
     const o = CharGuide.data.overallDrivers;
     return H.card('무엇이 성적을 가르나', [
@@ -551,7 +501,8 @@
             reportCard(c, code, L, rp, label),
             el('div', { class: 'grid two top' }, [profileCard(r, code, label), el('div', { class: 'stack' }, [tipsCard(c, L, rp), cmp])])
           ],
-          why: () => [el('div', { class: 'grid two top' }, [sourceCard(c), driverCard(c)])],
+          // "RP는 어디서 나오나"(점수 구성) 카드는 숨긴다. 가이드 자료가 옛 공식(킬·어시 단가, 제거를 팀 전멸로 본 값)으로 만들어졌다
+          why: () => [driverCard(c)],
           build: () => [
             el('div', { class: 'grid two top' }, [
               buildCard('코어 특성', c.cores, 'traits', '특성'),

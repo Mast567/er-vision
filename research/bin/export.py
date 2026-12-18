@@ -6,9 +6,11 @@ base = [{'label': '표본', 'value': f"랭크 {R['meta']['games']}판 · 선수 
         code('build.py'), code('analyze_rel2.py'), code('kda.py'), code('export.py')]
 def out(name, rows): json.dump({'rows': rows, 'meta': base}, open(f'rel/out/{name}.json', 'w'), ensure_ascii=False)
 F = R['formula']
-out('formula', [{'term': f'{i+1}등', 'kind': '등수 점수', 'value': v} for i, v in enumerate(F['rankPts'])] +
-    [{'term': '킬 1개', 'kind': '한 개당', 'value': F['kill']}, {'term': '어시 1개', 'kind': '한 개당', 'value': F['assist']}, {'term': '팀 전멸 1회', 'kind': '한 개당', 'value': F['elim']}])
-out('fit', [{'what': '등수·킬·어시·팀 전멸로 설명되는 몫', 'value': F['r2']}, {'what': '남은 부분 표준편차', 'value': F['residSd']}, {'what': '남은 부분과 팀−로비 MMR 순위상관', 'value': F['residVsGap']},
+# 공식(게임 안 RP = 등수 점수 + 킬 점수 + 기타): 등수마다 등수 점수·제거 단가·1일차 빈사 단가, 브레이크 1회 3점
+out('formula', [{'term': f'{i+1}등', 'kind': kind, 'value': v} for kind, key in [('등수 점수', 'rankPts'), ('제거 단가', 'elimPts'), ('1일차 빈사 단가', 'day1DownPts')]
+    for i, v in enumerate(F[key])] + [{'term': '브레이크 1회', 'kind': '한 번당', 'value': F['breakPts']}])
+out('fit', [{'what': '공식으로 3점 이내인 줄 비율', 'value': F['within3']}, {'what': '기타(남은 부분) 절댓값 평균', 'value': F['residMeanAbs']},
+    {'what': '기타 표준편차', 'value': F['residSd']}, {'what': '기타와 팀−로비 MMR 순위상관', 'value': F['residVsGap']}, {'what': '킬 점수 재료가 있는 줄', 'value': F['known']},
     {'what': '경기 전·초반 정보로 설명되는 등수 몫', 'value': R['teamEarly']['r2']},
     {'what': '판 수', 'value': R['meta']['games']}, {'what': '선수 기록 줄', 'value': R['meta']['rows']}, {'what': '팀 수', 'value': R['meta']['teams']}])
 out('lobby', [{'gap': r['label'], 'adj': r['resid'], 'n': r['n']} for r in R['gapAdj']])
@@ -40,7 +42,7 @@ df = pd.read_pickle('rel/df.pkl')
 surv = float(np.average([(9 - x['rank']).rank().corr(x.mins.rank()) for _, x in df.groupby('tier')], weights=[len(x) for _, x in df.groupby('tier')]))
 e('등수', '생존 시간', round(surv, 2), '같은 티어 안 (오래 살아남은 팀이 높은 등수)')
 e('킬+어시', '게임 안 RP', rows['KA']['rpIn'], '같은 등수·티어 안')
-e('팀 전멸', '게임 안 RP', rows['elim']['rpIn'], '같은 등수·티어 안')
+e('제거', '게임 안 RP', rows['elim']['rpIn'], '같은 등수·티어 안')
 e('등수', '게임 안 RP', 1.0, '등수 점수표 (규칙)')
 out('edges', E)
 for f in sorted(os.listdir('rel/out')): print(f, os.path.getsize('rel/out/' + f))

@@ -1,4 +1,4 @@
-/* 홈. 랭크: 목표(다음 티어까지) → 오늘의 한 줄(진단 1순위) → 핵심 지표(선수 분포 위 내 위치·등급) + 오늘 세션 → 주간 RP → 시즌 기록.
+/* 홈. 랭크: 목표(다음 티어까지) → 오늘의 한 줄(진단 1순위, '확실'만) → 플레이 한 줄 → 핵심 지표(선수 분포 위 내 위치·등급) + 오늘 세션 → 주간 RP → 시즌 기록.
    일반·코발트: 관찰 결론 → 세션과 핵심 숫자 → 최근 경기 (예전 화면). */
 (() => {
   const { el, fmtP, fmtN, fmtI, signed, chart, chartBox, css } = UI;
@@ -160,9 +160,9 @@
     monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
     return G.filter(g => g.date >= monday);
   }
-  // ---- 오늘의 한 줄: 진단 1순위(고칠 수 있는 것)
+  // ---- 오늘의 한 줄: 진단 1순위(고칠 수 있는 것). 운으로 생긴 차이가 대부분이라 '확실'일 때만 띄우고, 없으면 플레이 한 줄이 맨 위가 된다
   function todayLine(R, diag) {
-    const top = diag && diag.losses.find(r => !r.unavoidable);
+    const top = diag && diag.losses.find(r => !r.unavoidable && r.sure);
     if (!top) return null;
     return el('section', { class: 'today' }, [
       el('span', { class: 'today-kicker' }, '오늘의 한 줄'),
@@ -344,7 +344,7 @@
           `참고 칸은 오래 살아남을수록 저절로 커지는 숫자(딜량·시야·받은 피해·크레딧)이거나, 같은 등수에서 RP와 거의 관계가 없는 숫자(킬 관여율·데스)라서 등급을 붙이지 않습니다. 띠 가운데가 기준(결과: 지난 시즌 선수 분포의 가운데, 전투: ${tier.tier} 평균), 오른쪽일수록 좋음. 점은 나. "참고"가 붙은 등급은 판수가 적거나 오차를 빼면 바뀔 수 있다는 뜻.`
         )
       ],
-      { note: `기준 실측 ${Insight.BENCH.measuredAt}` }
+      { note: `기준 실측 ${Insight.BENCH.measuredAt} · 10분 안 탈락 ${Insight.BENCH.remeasuredAt}` }
     );
   }
   // ---- 주간 RP: 주마다 마지막 RP

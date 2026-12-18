@@ -84,7 +84,7 @@
   }
 
   const sgn = Insight.sign;
-  // ---- 진단 카드: 무엇을 고치면 판당 RP가 얼마나 느나
+  // ---- 진단 카드: 어떤 묶음이 나머지 판과 얼마나 다른가. 다음 판에서 재현되지 않는 경우가 많아 "고치면 +x" 같은 예측은 하지 않는다
   function diagCard(r, i, kind) {
     const loss = kind === 'loss';
     const icon = r.charCode != null ? H.charIcon(r.charCode, 28) : null;
@@ -120,9 +120,9 @@
             el('span', { class: 'mu small' }, `로비 기대 등수 ${Insight.lobbyExpect(-250)}`)
           ]
         : [
-            el('span', { class: 'mu small' }, loss ? '고치면 판당' : '지금 이 덕에 판당'),
-            el('b', { class: 'pos' }, '+' + r.impact.toFixed(1)),
-            el('span', { class: 'mu small' }, loss ? `100판에 약 +${Math.round(r.impact * 100)} RP` : '유지하면 그대로')
+            el('span', { class: 'mu small' }, '나머지 판보다 판당'),
+            el('b', { class: loss ? 'neg' : 'pos' }, (loss ? '−' : '+') + Math.abs(r.diff).toFixed(1)),
+            el('span', { class: 'mu small' }, r.sure ? '함께 비교해도 남는 차이' : '운일 수 있는 차이')
           ]
     );
     return el('article', { class: 'dx ' + (loss ? 'loss' : 'gain') }, [el('span', { class: 'dx-num' }, String(i + 1)), body, impact]);
@@ -136,9 +136,9 @@
     ];
     return chips.map(t => el('span', {}, t));
   }
-  // 이번 주 과제: 가장 큰 "고칠 수 있는" 손실. 요일마다 지켰는지
+  // 이번 주 과제: '확실'한 "고칠 수 있는" 손실 1순위. 요일마다 지켰는지 (참고 수준이면 과제로 내지 않는다)
   function weekTask(G, d) {
-    const top = d.losses.find(r => !r.unavoidable);
+    const top = d.losses.find(r => !r.unavoidable && r.sure);
     if (!top) return null;
     const days = Insight.weekTrack(G, top.filter);
     const kept = days.filter(x => x.kept === true).length,
@@ -147,7 +147,7 @@
       el('div', { class: 'task-main' }, [
         el('div', { class: 'task-kicker' }, '이번 주 과제'),
         el('div', { class: 'task-title' }, top.action),
-        el('div', { class: 'mu small' }, `플레이한 ${played}일 중 ${kept}일 지킴. 지난 기록 기준 지키면 판당 +${top.impact.toFixed(1)}.`)
+        el('div', { class: 'mu small' }, `플레이한 ${played}일 중 ${kept}일 지킴.`)
       ]),
       el(
         'div',
@@ -170,10 +170,8 @@
     const d = Insight.decompose(G, tier.tier),
       m = d.mine,
       t = d.tier;
-    const rows = [
-      ['등수 점수', m.rank, t.rank],
-      ['킬 · 어시', m.combat, t.combat]
-    ].concat(m.elim == null ? [] : [['팀 전멸', m.elim, t.elim]], m.lobby == null ? [] : [['로비 보정', m.lobby, null]], [
+    // 킬 점수 재료가 있는 판이 적으면(옛 경기) 킬 점수 줄을 빼고, 그 몫은 기타에 들어간다
+    const rows = [['등수 점수', m.rank, t.rank]].concat(m.kill == null ? [] : [['킬 점수', m.kill, t.kill]], [
       ['기타', m.other, null],
       ['입장료', m.entry, t.entry]
     ]);
@@ -200,7 +198,7 @@
         el(
           'p',
           { class: 'mu small' },
-          `한 판 RP = 등수 점수 + 킬·어시 + 팀 전멸 + 로비 보정 − 입장료. 로비 보정은 우리 팀이 로비보다 강할수록 깎이는 몫입니다. 흰 눈금은 ${tier.tier} 선수 평균(실측 ${Insight.BENCH.measuredAt}).`
+          `한 판 RP = 등수 점수 + 킬 점수(제거·빈사·브레이크) + 기타 − 입장료. 흰 눈금은 ${tier.tier} 선수 평균(실측 ${Insight.BENCH.remeasuredAt}). 평균 킬 점수는 실측 RP에서 거꾸로 구해 기타가 섞여 있습니다.`
         ),
         el(
           'div',
@@ -217,7 +215,7 @@
         weak && weak.gap < -1
           ? el('div', { class: 'callout warn' }, [
               `약점: `,
-              el('b', {}, `${weak.name} 점수가 같은 티어 평균보다 판당 ${Math.abs(weak.gap).toFixed(1)} 적습니다.`)
+              el('b', {}, `${weak.name}가 같은 티어 평균보다 판당 ${Math.abs(weak.gap).toFixed(1)} 적습니다.`)
             ])
           : el('div', { class: 'callout' }, '같은 티어 평균보다 크게 뒤지는 항목이 없습니다.')
       ],
@@ -391,7 +389,7 @@
           d.losses.length
             ? d.losses.map((r, i) => diagCard(r, i, 'loss'))
             : [H.card(null, [H.empty('평소보다 확실히 나쁜 묶음이 없습니다. 판수가 쌓이면 다시 봅니다.')])],
-          el('span', { class: 'mu small' }, '고쳤을 때 늘어나는 판당 RP 순')
+          el('span', { class: 'mu small' }, '확실한 것 먼저, 그다음 전체 RP에 미친 몫이 큰 순')
         )
       );
       if (d.strengths.length)

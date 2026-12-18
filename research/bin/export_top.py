@@ -17,6 +17,7 @@ for k, n in names.items():
         rows.append({'stat': n, 'group': who, 'p10': q[0], 'p25': q[1], 'p50': q[2], 'p75': q[3], 'p90': q[4], 'n': cnt})
 out('top_season', rows)
 F = R['formula']
-out('top_formula', [{'term': f'{i+1}등', 'value': v} for i, v in enumerate(F['rankPts'])] + [{'term': '킬 1개', 'value': F['kill']}, {'term': '어시 1개', 'value': F['assist']}, {'term': '팀 전멸 1회', 'value': F['elim']},
-    {'term': '설명되는 몫', 'value': F['r2']}, {'term': '평균 입장료', 'value': F['entry']}])
+# 공식(게임 안 RP = 등수 점수 + 킬 점수 + 기타)과 상위 로비에서 3점 이내로 맞는 비율
+out('top_formula', [{'term': f'{i+1}등 {kind}', 'value': v} for kind, key in [('등수 점수', 'rankPts'), ('제거 단가', 'elimPts'), ('1일차 빈사 단가', 'day1DownPts')]
+    for i, v in enumerate(F[key])] + [{'term': '브레이크 1회', 'value': F['breakPts']}, {'term': '3점 이내 비율', 'value': F['within3']}, {'term': '평균 입장료', 'value': F['entry']}])
 print(json.dumps(rows[:4], ensure_ascii=False)); print(gen)
